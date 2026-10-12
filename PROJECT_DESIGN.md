@@ -1,7 +1,7 @@
 # PROJECT_DESIGN — Przestaw QuizApp
 
 Prototyp aplikacji do nauki z pytaniami quizowymi. Android, React Native (Expo).
-Dokument opisuje **stan faktyczny** (v0.0.1) oraz **plan** (oznaczony jako PLAN). Jeśli coś jest planem, nie jest jeszcze w kodzie.
+Dokument opisuje **stan faktyczny** (v0.1.0) oraz **plan** (oznaczony jako PLAN). Jeśli coś jest planem, nie jest jeszcze w kodzie.
 
 ---
 
