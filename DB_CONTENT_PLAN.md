@@ -31,6 +31,8 @@ meta (schema_version, content_version, built_at)
 
 Grafiki są obsługiwane w trzech miejscach: **pytanie**, **odpowiedź**, **uzasadnienie** (+ ikona/hero kursu).
 
+Pole `glossary_suppress_until_answered` jest już w tabeli `questions`, ale osobna tabela słownika `glossary_terms` i dymki definicji są nadal elementem planu, nie stanu obecnego. Szczegóły: `GAMIFICATION_DESIGN.md` §12.
+
 ### 1.2 Seed: `scripts/seed_content_db.py` (`npm run db:seed`)
 
 ```
