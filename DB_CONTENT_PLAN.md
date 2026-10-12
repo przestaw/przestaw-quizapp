@@ -42,12 +42,12 @@ content/corrections/*.json ─────────►  (poprawki, sekcja 2)
 ```
 
 1. Tworzy bazę od zera z `db/schema_content.sql`.
-2. Wywołuje loadery z listy `LOADERS` (dziś `load_test_bank`). Loader wstawia kursy/moduły/pytania/opcje i rejestruje grafiki przez `ctx.add_image()` (dedup po sha256, wymiary z nagłówka PNG/JPEG, ostrzeżenie przy braku pliku).
+2. Wywołuje loadery z listy `LOADERS` (dziś `load_test_bank` i `load_test_theory`). Loader wstawia kursy/moduły/pytania/opcje i rejestruje grafiki przez `ctx.add_image()` (dedup po sha256, wymiary z nagłówka PNG/JPEG, ostrzeżenie przy braku pliku).
 3. Nakłada poprawki z `content/corrections/`.
 4. Waliduje: ≥2 opcje, ≥1 poprawna, `single` = dokładnie 1 poprawna, `PRAGMA foreign_key_check`. `--strict` kończy błędem przy ostrzeżeniach.
 5. Zapisuje `meta`, `PRAGMA user_version`, `VACUUM` i `src/db/contentVersion.ts` (hash treści).
 
-Wynik dla zestawu testowego: **2 kursy, 3 moduły, 5 pytań, 13 opcji, 3 grafiki, ok. 0,1 MB**. Wszystkie pytania mają `status = published`.
+Wynik dla zestawu testowego: **2 kursy, 3 moduły, 5 pytań, 13 opcji, 3 rozdziały teorii najwyższego poziomu (5 plansz), 8 grafik, ok. 0,2 MB**. Wszystkie pytania mają `status = published`.
 
 ### 1.3 Aplikacja (`src/db/`)
 

@@ -1,6 +1,19 @@
 # CHANGELOG — Przestaw QuizApp
 
-Historia wydań. Każdy wpis odpowiada kamieniowi przepisanej historii aplikacji i wskazuje, co pominięto. Uwagi z przeglądów: `doc/AUDYT.md`; mapowanie na commity ŹRÓDŁO: `doc/MIGRACJA.md`.
+Historia wydań, od najnowszego. Każdy wpis odpowiada kamieniowi przepisanej historii aplikacji i wskazuje, co pominięto. Uwagi z przeglądów: `doc/AUDYT.md`; mapowanie na commity ŹRÓDŁO: `doc/MIGRACJA.md`.
+
+---
+
+## v0.1.0 (2026-10-12) — ustawienia, języki i teoria w bazie
+
+- Ustawienia: język interfejsu (PL/EN), rozmiar lekcji (15/30/45/60) i wyzwania (5/10/15/20/30), kolor belek (7 do wyboru), odpowiedź po dotknięciu (domyślnie wyłączona).
+- Zapis na kursy. Wyzwanie losuje pytania z zapisanych kursów, lekcja bierze najpierw pytania nieopanowane. Start pokazuje listę zapisanych kursów, a licznik opanowanych liczy tylko ich pytania.
+- Passa w dniach nauki i rekord poprawnych odpowiedzi z rzędu; stary zapis postępów jest migrowany przy odczycie.
+- Teoria w bazie (schemat 2): rozdziały, karty i plansze zamiast wygenerowanego rejestru; usunięty skrypt kopiujący plansze.
+- Dokumentacja projektowa: stan obecny i plan, poziomy, powtórki, losowanie ważone, karta dnia, tryb egzaminu.
+- Dane testowe teorii: 3 rozdziały, 3 karty, 5 plansz generowanych skryptem.
+- Pominięto względem ŹRÓDŁO: słownik terminów i skrypt jego wyciągania (treść), bank pytań, plansze, branding.
+- Audyt: `doc/AUDYT.md` (kamień v0.1.0).
 
 ---
 
