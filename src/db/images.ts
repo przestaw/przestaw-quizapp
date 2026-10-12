@@ -1,0 +1,61 @@
+import { useEffect, useState } from 'react';
+import { getContentDb } from './content';
+
+export type DbImageData = { uri: string; width: number | null; height: number | null };
+
+const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+export function toBase64(bytes: Uint8Array): string {
+  const parts: string[] = [];
+  const n = bytes.length;
+  for (let i = 0; i < n; i += 3) {
+    const b0 = bytes[i];
+    const b1 = i + 1 < n ? bytes[i + 1] : 0;
+    const b2 = i + 2 < n ? bytes[i + 2] : 0;
+    parts.push(
+      A[b0 >> 2] + A[((b0 & 3) << 4) | (b1 >> 4)] + (i + 1 < n ? A[((b1 & 15) << 2) | (b2 >> 6)] : '=') + (i + 2 < n ? A[b2 & 63] : '='),
+    );
+  }
+  return parts.join('');
+}
+
+const MAX_CACHE = 80;
+const cache = new Map<number, Promise<DbImageData | null>>();
+
+export function getImage(id: number): Promise<DbImageData | null> {
+  const hit = cache.get(id);
+  if (hit) {
+    cache.delete(id); // odświeżenie kolejności LRU
+    cache.set(id, hit);
+    return hit;
+  }
+  const p = (async () => {
+    const db = await getContentDb();
+    const row = await db.getFirstAsync<{ mime: string; width: number | null; height: number | null; data: Uint8Array }>(
+      'SELECT mime, width, height, data FROM images WHERE id = ?',
+      [id],
+    );
+    if (!row) return null;
+    return { uri: `data:${row.mime};base64,${toBase64(row.data)}`, width: row.width, height: row.height };
+  })();
+  cache.set(id, p);
+  if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value as number);
+  p.catch(() => cache.delete(id));
+  return p;
+}
+
+export function useDbImage(id: number | null | undefined): { image: DbImageData | null; loading: boolean } {
+  const [state, setState] = useState<{ id: number | null; image: DbImageData | null }>({ id: null, image: null });
+  useEffect(() => {
+    let alive = true;
+    if (id == null) return;
+    getImage(id)
+      .then((image) => alive && setState({ id, image }))
+      .catch(() => alive && setState({ id, image: null }));
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+  if (id == null) return { image: null, loading: false };
+  return { image: state.id === id ? state.image : null, loading: state.id !== id };
+}
