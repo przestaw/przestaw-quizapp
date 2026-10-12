@@ -112,7 +112,7 @@ Elementy, których jeszcze nie ma w aplikacji i które wymagają osobnej specyfi
 |---|---|---|
 | **Karta dnia** | Karta na Starcie: komunikat dnia, liczba pytań do powtórki, przycisk „Powtórka", maskotka | powtórki (liczba zaległych) |
 | **Ścieżka startowa** | Kilka przystanków dla nowego użytkownika, nagroda na końcu | onboarding, zapis postępu ścieżki |
-| **Maskotka** | Postać na Starcie, w ustawieniach i na ekranie wyniku, kilka wariantów (passa, świętowanie, zachęta, pomyłka) | własne grafiki generowane w repozytorium; prawa do każdej grafiki opisać przed użyciem |
+| **Maskotka** | Postać na Starcie, w ustawieniach i na ekranie wyniku, kilka póz (passa, świętowanie, zachęta, pomyłka) | **Własna maskotka zostanie wygenerowana osobno.** Do tego czasu w interfejsie tylko placeholder (prosta ikona); żadne obrazy z zewnętrznych źródeł nie wchodzą do aplikacji. Do zaplanowania: zestaw póz (brief), format, rozmiar i miejsca użycia |
 | **Profil z imieniem** | Awatar, ranga, poziom i XP, pole nazwy wyświetlanej | `user_stats.display_name`, poziomy i rangi (sekcja 3) |
 | **Ekran wyniku** | Skuteczność w %, liczba utrwalonych pytań, XP, pasek do następnego poziomu, nowa ranga | XP i poziomy (sekcja 3), powtórki |
 | **Dźwięki** | Przełącznik efektów: krótkie dźwięki za poprawną odpowiedź, ukończenie lekcji, awans | `expo-audio`; prawa do próbek opisać przed użyciem |
