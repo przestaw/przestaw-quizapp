@@ -28,11 +28,12 @@ export type Settings = {
   lessonSize: number;
   challengeSize: number;
   accent: AccentId;
+  instantAnswer: boolean; // jednokrotny wybór: dotknięcie odpowiedzi od razu ją sprawdza (bez przycisku)
   enrolled: string[]; // id kursów, z których losowane jest wyzwanie
 };
 
 const KEY = 'settings.v1';
-const defaults: Settings = { lang: 'pl', lessonSize: 15, challengeSize: 10, accent: 'steel', enrolled: [] };
+const defaults: Settings = { lang: 'pl', lessonSize: 15, challengeSize: 10, accent: 'steel', instantAnswer: false, enrolled: [] };
 
 function sanitize(raw: Partial<Settings>): Settings {
   return {
@@ -40,6 +41,7 @@ function sanitize(raw: Partial<Settings>): Settings {
     lessonSize: (LESSON_SIZES as readonly number[]).includes(raw.lessonSize as number) ? (raw.lessonSize as number) : defaults.lessonSize,
     challengeSize: (CHALLENGE_SIZES as readonly number[]).includes(raw.challengeSize as number) ? (raw.challengeSize as number) : defaults.challengeSize,
     accent: ACCENTS.some((a) => a.id === raw.accent) ? (raw.accent as AccentId) : defaults.accent,
+    instantAnswer: raw.instantAnswer === true,
     enrolled: Array.isArray(raw.enrolled) ? raw.enrolled.filter((x) => typeof x === 'string') : [],
   };
 }

@@ -7,7 +7,7 @@ import { Button, Panel } from '../../components/ui';
 import { CHALLENGE_ID, getChallenge, getLesson, getModule, isCorrect } from '../../db/repo';
 import { tNow, useT } from '../../i18n';
 import { getProgress, loadProgress, recordAnswer } from '../../lib/progress';
-import { getSettings } from '../../lib/settings';
+import { getSettings, useSettings } from '../../lib/settings';
 import { useAsync } from '../../lib/useAsync';
 import { colors, font, spacing } from '../../theme/theme';
 
@@ -33,6 +33,7 @@ async function loadSession(id: string) {
 
 function QuizSession({ id }: { id: string }) {
   const t = useT();
+  const { instantAnswer } = useSettings();
   const [run, setRun] = useState(0); // zmiana = nowa sesja ("Jeszcze raz")
   const { data, error } = useAsync(() => loadSession(id), [id, run]);
 
@@ -80,17 +81,24 @@ function QuizSession({ id }: { id: string }) {
 
   const q = questions[index];
   const ok = checked && isCorrect(q, selected);
+  // Odpowiedź po dotknięciu dotyczy tylko pytań jednokrotnego wyboru.
+  const auto = instantAnswer && !q.multi;
 
-  const toggle = (optId: string) => {
-    if (checked) return;
-    setSelected((s) => (q.multi ? (s.includes(optId) ? s.filter((x) => x !== optId) : [...s, optId]) : [optId]));
-  };
-
-  const check = () => {
-    const correct = isCorrect(q, selected);
+  const check = (sel: string[]) => {
+    const correct = isCorrect(q, sel);
     setChecked(true);
     setResults((r) => [...r, correct]);
     recordAnswer(q.id, correct);
+  };
+
+  const toggle = (optId: string) => {
+    if (checked) return;
+    if (!q.multi) {
+      setSelected([optId]);
+      if (auto) check([optId]);
+      return;
+    }
+    setSelected((s) => (s.includes(optId) ? s.filter((x) => x !== optId) : [...s, optId]));
   };
 
   const next = () => {
@@ -139,13 +147,15 @@ function QuizSession({ id }: { id: string }) {
         )}
       </ScrollView>
 
-      <View style={styles.footer}>
-        {checked ? (
-          <Button label={index + 1 === questions.length ? t('quiz.finish') : t('quiz.next')} onPress={next} />
-        ) : (
-          <Button label={t('quiz.check')} onPress={check} disabled={selected.length === 0} />
-        )}
-      </View>
+      {(checked || !auto) && (
+        <View style={styles.footer}>
+          {checked ? (
+            <Button label={index + 1 === questions.length ? t('quiz.finish') : t('quiz.next')} onPress={next} />
+          ) : (
+            <Button label={t('quiz.check')} onPress={() => check(selected)} disabled={selected.length === 0} />
+          )}
+        </View>
+      )}
     </View>
   );
 }

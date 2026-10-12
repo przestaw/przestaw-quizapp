@@ -103,3 +103,35 @@ settings      (key PK, value)                           -- lang, lessonSize, cha
 3. Powtórki + termin następnej powtórki + przycisk „Powtórka" na Starcie.
 4. Znaczniki modułów (najlepszy wynik, gotowość, liczba do powtórki) + dzienny cel i passa.
 5. Wyzwanie z wagami; tryb egzaminu na czas (osobno).
+
+## 10. Do rozpisania (TODO)
+
+Elementy, których jeszcze nie ma w aplikacji i które wymagają osobnej specyfikacji (wygląd, dane, zależności). Większość zależy od `user.db` i powtórek (sekcje 4 i 8).
+
+| Element | Opis | Zależności / uwagi |
+|---|---|---|
+| **Karta dnia** | Karta na Starcie: komunikat dnia, liczba pytań do powtórki, przycisk „Powtórka", maskotka | powtórki (liczba zaległych) |
+| **Ścieżka startowa** | Kilka przystanków dla nowego użytkownika, nagroda na końcu | onboarding, zapis postępu ścieżki |
+| **Maskotka** | Postać na Starcie, w ustawieniach i na ekranie wyniku, kilka wariantów (passa, świętowanie, zachęta, pomyłka) | własne grafiki generowane w repozytorium; prawa do każdej grafiki opisać przed użyciem |
+| **Profil z imieniem** | Awatar, ranga, poziom i XP, pole nazwy wyświetlanej | `user_stats.display_name`, poziomy i rangi (sekcja 3) |
+| **Ekran wyniku** | Skuteczność w %, liczba utrwalonych pytań, XP, pasek do następnego poziomu, nowa ranga | XP i poziomy (sekcja 3), powtórki |
+| **Dźwięki** | Przełącznik efektów: krótkie dźwięki za poprawną odpowiedź, ukończenie lekcji, awans | `expo-audio`; prawa do próbek opisać przed użyciem |
+| **Przypomnienia** | Przełącznik: jedno powiadomienie dziennie, gdy są powtórki albo kończy się passa | `expo-notifications`, powtórki i passa |
+| **Tryb egzaminu** | Wyłączona natychmiastowa ocena: odpowiedzi bez oceny, wynik na końcu | osobny tryb lekcji; **inny niż** „Odpowiedź po dotknięciu" (poniżej) |
+
+### Wdrożone: odpowiedź po dotknięciu
+
+Ustawienie `instantAnswer` (Ustawienia → Quiz), domyślnie wyłączone. Włączone: w pytaniach **jednokrotnego** wyboru dotknięcie odpowiedzi od razu ją sprawdza,
+a przycisk „Sprawdź" znika. Pytania wielokrotnego wyboru zawsze wymagają przycisku. Wyłączone: wybór odpowiedzi + przycisk.
+
+## 11. Słownik terminów (glossary)
+
+Terminy z krótką definicją, które aplikacja podkreśla w tekście pytania i wyjaśnienia. Pytanie może mieć listę terminów, których nie podkreśla się przed odpowiedzią
+(pole `glossary_suppress_until_answered`).
+
+**Plan wdrożenia:**
+1. Tabela `glossary_terms(id, lang, term, aliases JSON, definition, category)` w `content.db`, loader w `seed_content_db.py`.
+2. Segmentowanie tekstu pytania i wyjaśnienia: dopasowanie fraz bez rozróżniania wielkości liter, dłuższe frazy najpierw, na granicach słów.
+3. Terminy z `glossary_suppress_until_answered` nie są podkreślane, dopóki pytanie nie zostanie sprawdzone (żeby definicja nie zdradzała odpowiedzi).
+4. Podkreślenie + dymek z definicją (dotknięcie, zamknięcie dotknięciem poza dymkiem).
+5. Słownik dla każdego języka kursu przygotować osobno.
