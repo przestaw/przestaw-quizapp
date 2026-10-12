@@ -6,6 +6,7 @@ Użycie:
 Wynik (deterministyczny, opis w doc/MIGRACJA.md):
     content/test/images/*.png   ikony kursów i grafiki pytań dla content/test/seed.json
     content/test/plansze/*.png  plansze teorii dla scripts/build_data.py
+    content/test/theory/*.png   plansze rozdziałów teorii dla content/test/theory.json
     assets/*.png                ikona, splash i warstwy ikony adaptacyjnej (app.json)
     app/src/main/res/...        ikony launchera i splash natywnej powłoki
 """
@@ -84,6 +85,16 @@ def test_content():
     save(plansze / "plansza_testowa_2.png", canvas(400, 300, BG, [("rect", 0.1, 0.1, 0.9, 0.9, PANEL), ("circle", 0.7, 0.5, 0.12, GOLD)]))
 
 
+def theory_images():
+    theory = ROOT / "content" / "test" / "theory"
+    panel = [("rect", 0.1, 0.1, 0.9, 0.9, PANEL)]
+    save(theory / "karta_1_1_a.png", canvas(400, 300, BG, panel + [("circle", 0.3, 0.5, 0.12, ACCENT), ("circle", 0.7, 0.5, 0.12, STEEL)]))
+    save(theory / "karta_1_1_b.png", canvas(400, 300, BG, panel + [("rect", 0.2, 0.3, 0.8, 0.7, ACCENT)]))
+    save(theory / "karta_1_2_a.png", canvas(400, 300, BG, panel + [("circle", 0.5, 0.5, 0.2, GOLD)]))
+    save(theory / "karta_2_1_a.png", canvas(400, 300, BG, panel + [("rect", 0.2, 0.2, 0.5, 0.8, STEEL), ("rect", 0.5, 0.2, 0.8, 0.8, GOLD)]))
+    save(theory / "rozdzial_3_a.png", canvas(400, 300, BG, panel + [("circle", 0.5, 0.5, 0.3, STEEL), ("circle", 0.5, 0.5, 0.15, GOLD)]))
+
+
 def brand():
     mark = [("circle", 0.5, 0.5, 0.30, ACCENT), ("circle", 0.5, 0.5, 0.14, WHITE)]
     ring = [("circle", 0.5, 0.5, 0.30, WHITE), ("circle", 0.5, 0.5, 0.14, CLEAR)]
@@ -108,5 +119,6 @@ def brand():
 
 if __name__ == "__main__":
     test_content()
+    theory_images()
     brand()
     print("OK: grafiki testowe i branding wygenerowane")

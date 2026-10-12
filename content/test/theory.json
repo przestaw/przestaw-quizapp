@@ -1,0 +1,50 @@
+{
+  "lang": "pl",
+  "root": "content/test/theory",
+  "rights": "generated",
+  "chapters": [
+    {
+      "id": "00000000-0000-4000-8000-000000000201",
+      "title": "Rozdział testowy 1",
+      "description": "Rozdział z dwiema kartami: pierwsza ma dwie plansze z odwołaniem do przepisu, druga jedną.",
+      "children": [
+        {
+          "id": "00000000-0000-4000-8000-000000000211",
+          "title": "Karta testowa 1.1",
+          "figures": [
+            { "id": "00000000-0000-4000-8000-000000002111", "title": "Plansza testowa 1.1.A", "rule_ref": "Reguła testowa 1", "file": "karta_1_1_a.png", "alt": "Dwa koła na ciemnym tle." },
+            { "id": "00000000-0000-4000-8000-000000002112", "title": "Plansza testowa 1.1.B", "rule_ref": "Reguła testowa 2", "file": "karta_1_1_b.png", "alt": "Prostokąt na ciemnym tle." }
+          ]
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000212",
+          "title": "Karta testowa 1.2",
+          "figures": [
+            { "id": "00000000-0000-4000-8000-000000002121", "title": "Plansza testowa 1.2.A", "file": "karta_1_2_a.png", "alt": "Koło na ciemnym tle." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000202",
+      "title": "Rozdział testowy 2",
+      "children": [
+        {
+          "id": "00000000-0000-4000-8000-000000000221",
+          "title": "Karta testowa 2.1",
+          "figures": [
+            { "id": "00000000-0000-4000-8000-000000002211", "title": "Plansza testowa 2.1.A", "rule_ref": "Reguła testowa 3", "file": "karta_2_1_a.png", "alt": "Dwa prostokąty obok siebie." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000203",
+      "title": "Rozdział testowy 3",
+      "description": "Rozdział bez kart, z planszą bezpośrednio w rozdziale.",
+      "figures": [
+        { "id": "00000000-0000-4000-8000-000000002301", "title": "Plansza testowa 3.A", "file": "rozdzial_3_a.png", "alt": "Koło w kole." }
+      ]
+    }
+  ]
+}
