@@ -1,0 +1,109 @@
+{
+  "courses": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "slug": "kurs-testowy-1",
+      "lang": "pl",
+      "title": "Kurs testowy 1",
+      "description": "Kurs z danymi testowymi: pytania jednokrotnego i wielokrotnego wyboru, grafika w pytaniu.",
+      "tagline": "Dane testowe",
+      "icon": "course-icon-1.png",
+      "sortOrder": 1,
+      "modules": [
+        {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "title": "Moduł testowy 1.1",
+          "description": "Trzy pytania testowe.",
+          "sortOrder": 1,
+          "questions": [
+            {
+              "id": "00000000-0000-4000-8000-000000000101",
+              "text": "Pytanie testowe 1",
+              "type": "single",
+              "hint": "Podpowiedź testowa 1.",
+              "explanation": "Wyjaśnienie testowe 1.",
+              "mnemonic": "Pomoc pamięciowa testowa 1.",
+              "imageUrl": "question-1.png",
+              "imageAltText": "Obraz testowy 1",
+              "sortOrder": 1,
+              "answerOptions": [
+                { "id": "00000000-0000-4000-8000-000000001011", "text": "Odpowiedź testowa 1A", "isCorrect": true, "sortOrder": 1 },
+                { "id": "00000000-0000-4000-8000-000000001012", "text": "Odpowiedź testowa 1B", "isCorrect": false, "sortOrder": 2, "feedback": "Uwaga testowa do odpowiedzi 1B." },
+                { "id": "00000000-0000-4000-8000-000000001013", "text": "Odpowiedź testowa 1C", "isCorrect": false, "sortOrder": 3 }
+              ]
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000102",
+              "text": "Pytanie testowe 2",
+              "type": "multi",
+              "explanation": "Wyjaśnienie testowe 2.",
+              "sortOrder": 2,
+              "answerOptions": [
+                { "id": "00000000-0000-4000-8000-000000001021", "text": "Odpowiedź testowa 2A", "isCorrect": true, "sortOrder": 1 },
+                { "id": "00000000-0000-4000-8000-000000001022", "text": "Odpowiedź testowa 2B", "isCorrect": false, "sortOrder": 2 },
+                { "id": "00000000-0000-4000-8000-000000001023", "text": "Odpowiedź testowa 2C", "isCorrect": true, "sortOrder": 3 },
+                { "id": "00000000-0000-4000-8000-000000001024", "text": "Odpowiedź testowa 2D", "isCorrect": false, "sortOrder": 4 }
+              ]
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000103",
+              "text": "Pytanie testowe 3",
+              "type": "single",
+              "sortOrder": 3,
+              "answerOptions": [
+                { "id": "00000000-0000-4000-8000-000000001031", "text": "Odpowiedź testowa 3A", "isCorrect": false, "sortOrder": 1 },
+                { "id": "00000000-0000-4000-8000-000000001032", "text": "Odpowiedź testowa 3B", "isCorrect": true, "sortOrder": 2 }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000012",
+          "title": "Moduł testowy 1.2 (bez pytań)",
+          "sortOrder": 2,
+          "questions": []
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "slug": "test-course-2",
+      "lang": "en",
+      "title": "Test course 2",
+      "description": "Second course with test data, used for course lists and random sessions.",
+      "kind": "interactive",
+      "icon": "course-icon-2.png",
+      "sortOrder": 2,
+      "modules": [
+        {
+          "id": "00000000-0000-4000-8000-000000000021",
+          "title": "Test module 2.1",
+          "sortOrder": 1,
+          "questions": [
+            {
+              "id": "00000000-0000-4000-8000-000000000201",
+              "text": "Test question 4",
+              "type": "single",
+              "explanation": "Test explanation 4.",
+              "sortOrder": 1,
+              "answerOptions": [
+                { "id": "00000000-0000-4000-8000-000000002011", "text": "Test answer 4A", "isCorrect": true, "sortOrder": 1 },
+                { "id": "00000000-0000-4000-8000-000000002012", "text": "Test answer 4B", "isCorrect": false, "sortOrder": 2 }
+              ]
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000202",
+              "text": "Test question 5",
+              "type": "single",
+              "sortOrder": 2,
+              "answerOptions": [
+                { "id": "00000000-0000-4000-8000-000000002021", "text": "Test answer 5A", "isCorrect": false, "sortOrder": 1 },
+                { "id": "00000000-0000-4000-8000-000000002022", "text": "Test answer 5B", "isCorrect": true, "sortOrder": 2 }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
