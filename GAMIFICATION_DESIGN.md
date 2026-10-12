@@ -80,7 +80,9 @@ Najlepszy wynik = najlepszy wynik z `quiz_attempts` modułu (pełna lekcja, min.
 ## 7. Dzienny cel i passa
 
 - **Cel dzienny:** 1, 2 albo 3 rodzaje ćwiczeń do wykonania danego dnia: *Lekcja*, *Wyzwanie*, *Powtórka*.
-- **Passa:** kolejne dni z wykonanym celem; w statystykach bieżąca i najlepsza passa. Zamrożenie passy: 2 żetony, odnawiane co miesiąc.
+- **Passa (dni):** kolejne dni nauki. **Dziś** (zaimplementowane): dzień liczy się, gdy padła co najmniej jedna odpowiedź; passa przerwana (0 dni), jeśli ostatnia nauka była wcześniej niż wczoraj;
+  doba wg czasu lokalnego urządzenia. **Docelowo** dzień liczy się po wykonaniu celu dziennego. Zamrożenie passy: 2 żetony, odnawiane co miesiąc.
+- **Rekord:** najwięcej **poprawnych odpowiedzi z rzędu bez błędu** (zaimplementowane; osobna miara od passy w dniach). Bieżąca seria poprawnych (`run`) zeruje się po błędzie.
 
 ## 8. Tabele (`user.db`) — plan
 

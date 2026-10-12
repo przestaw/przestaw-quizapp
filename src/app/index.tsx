@@ -4,7 +4,7 @@ import { DbImage } from '../components/DbImage';
 import { Button, Panel, SectionBar, Stat } from '../components/ui';
 import { CHALLENGE_ID, getCourses, getQuestionIdsByCourse } from '../db/repo';
 import { useT } from '../i18n';
-import { useProgress } from '../lib/progress';
+import { currentStreakDays, useProgress } from '../lib/progress';
 import { useAccent, useSettings } from '../lib/settings';
 import { useAsync } from '../lib/useAsync';
 import { colors, font, radius, spacing } from '../theme/theme';
@@ -30,6 +30,8 @@ export default function Home() {
   const good = perCourse.reduce((s, c) => s + c.good, 0);
   const done = perCourse.reduce((s, c) => s + c.done, 0);
 
+  const streakDays = currentStreakDays(p);
+
   return (
     <ScrollView contentContainerStyle={styles.c}>
       <Text style={styles.h1}>{t('home.hello')}</Text>
@@ -37,9 +39,10 @@ export default function Home() {
 
       <View style={styles.row}>
         <Stat label={t('home.xp')} value={p.xp} />
-        <Stat label={t('home.streak')} value={p.streak} />
-        <Stat label={t('home.record')} value={p.bestStreak} />
+        <Stat label={t('home.streak')} value={t(streakDays === 1 ? 'home.day' : 'home.days', { n: streakDays })} />
+        <Stat label={t('home.record')} value={p.bestRun} />
       </View>
+      <Text style={styles.legend}>{t('home.statsLegend')}</Text>
 
       <SectionBar title={t('home.goal')} />
       <Panel>
@@ -94,6 +97,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.sm },
   text: { color: colors.text, fontSize: font.sm },
   hint: { color: colors.textDim, fontSize: font.xs },
+  legend: { color: colors.textDim, fontSize: font.xs, marginTop: spacing.sm, lineHeight: 16 },
   track: { height: 6, backgroundColor: colors.border, marginTop: spacing.sm },
   fill: { height: 6, backgroundColor: colors.success },
   card: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: radius, padding: spacing.md },
