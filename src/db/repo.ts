@@ -1,10 +1,11 @@
 import { getContentDb } from './content';
-import type { Course, ExplanationImage, Option, Question, QuizModule } from './types';
+import type { Course, ExplanationImage, Option, Question, QuizModule, TheoryChapter, TheoryFigure } from './types';
 
 // Aplikacja pokazuje wyłącznie pytania opublikowane (patrz obieg walidacji w DB_CONTENT_PLAN.md)
 const PUBLISHED = "q.status = 'published'";
 
-export const RANDOM_ID = 'random';
+/** Id sesji: moduł (lekcja), 'challenge' (zapisane kursy) albo 'challenge:<courseId>'. */
+export const CHALLENGE_ID = 'challenge';
 
 export async function getCourses(): Promise<Course[]> {
   const db = await getContentDb();
@@ -63,10 +64,14 @@ export async function getQuestionIdsByModule(courseId: string): Promise<Record<s
   return out;
 }
 
-export async function getTotals(): Promise<{ questions: number }> {
+/** Liczba pytań quizowych w podanych kursach (puste = wszystkie). */
+export async function getTotals(courseIds: string[] = []): Promise<{ questions: number }> {
   const db = await getContentDb();
+  const filter = courseIds.length ? `AND m.course_id IN (${courseIds.map(() => '?').join(',')})` : '';
   const r = await db.getFirstAsync<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM questions q JOIN modules m ON m.id = q.module_id WHERE ${PUBLISHED} AND m.kind = 'quiz'`,
+    `SELECT COUNT(*) AS n FROM questions q JOIN modules m ON m.id = q.module_id
+      WHERE ${PUBLISHED} AND m.kind = 'quiz' ${filter}`,
+    courseIds,
   );
   return { questions: r?.n ?? 0 };
 }
@@ -121,24 +126,40 @@ async function hydrate(ids: string[]): Promise<Question[]> {
   });
 }
 
-/**
- * Sesja quizu: id modułu, 'random' (cała baza) albo 'random:<courseId>' (losowe z kursu).
- */
-export async function getSession(sessionId: string, size = 20): Promise<Question[]> {
-  const db = await getContentDb();
-  if (sessionId === RANDOM_ID || sessionId.startsWith(`${RANDOM_ID}:`)) {
-    const courseId = sessionId.includes(':') ? sessionId.split(':')[1] : null;
-    const rows = await db.getAllAsync<{ id: string }>(
-      `SELECT q.id FROM questions q JOIN modules m ON m.id = q.module_id
-        WHERE ${PUBLISHED} AND m.kind = 'quiz' ${courseId ? 'AND m.course_id = ?' : ''}
-        ORDER BY RANDOM() LIMIT ?`,
-      courseId ? [courseId, size] : [size],
-    );
-    return hydrate(rows.map((r) => r.id));
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
   }
+  return a;
+}
+
+/**
+ * Lekcja = `size` pytań z modułu. Najpierw te, których jeszcze nie opanowano (brak odpowiedzi lub ostatnia błędna),
+ * potem opanowane; w obu grupach losowo. Moduł z mniejszą liczbą pytań daje je wszystkie.
+ */
+export async function getLesson(moduleId: string, size: number, answered: Record<string, boolean>): Promise<Question[]> {
+  const db = await getContentDb();
   const rows = await db.getAllAsync<{ id: string }>(
-    `SELECT q.id FROM questions q WHERE q.module_id = ? AND ${PUBLISHED} ORDER BY q.sort_order`,
-    [sessionId],
+    `SELECT q.id FROM questions q WHERE q.module_id = ? AND ${PUBLISHED}`,
+    [moduleId],
+  );
+  const ids = rows.map((r) => r.id);
+  const open = shuffle(ids.filter((id) => answered[id] !== true));
+  const done = shuffle(ids.filter((id) => answered[id] === true));
+  return hydrate([...open, ...done].slice(0, size));
+}
+
+/** Wyzwanie = `size` losowych pytań z podanych (zapisanych) kursów. */
+export async function getChallenge(courseIds: string[], size: number): Promise<Question[]> {
+  if (courseIds.length === 0) return [];
+  const db = await getContentDb();
+  const rows = await db.getAllAsync<{ id: string }>(
+    `SELECT q.id FROM questions q JOIN modules m ON m.id = q.module_id
+      WHERE ${PUBLISHED} AND m.kind = 'quiz' AND m.course_id IN (${courseIds.map(() => '?').join(',')})
+      ORDER BY RANDOM() LIMIT ?`,
+    [...courseIds, size],
   );
   return hydrate(rows.map((r) => r.id));
 }
@@ -146,4 +167,34 @@ export async function getSession(sessionId: string, size = 20): Promise<Question
 export function isCorrect(q: Question, selected: string[]): boolean {
   const correct = q.options.filter((o) => o.correct).map((o) => o.id);
   return correct.length === selected.length && correct.every((c) => selected.includes(c));
+}
+
+/** Drzewo rozdziałów teorii z planszami (bez danych grafik — te czyta DbImage po image_id). */
+export async function getTheory(): Promise<TheoryChapter[]> {
+  const db = await getContentDb();
+  const chapters = await db.getAllAsync<{ id: string; parent_id: string | null; title: string; description: string | null }>(
+    'SELECT id, parent_id, title, description FROM theory_chapters ORDER BY position',
+  );
+  const figures = await db.getAllAsync<{
+    id: string; chapter_id: string; title: string; caption: string | null; alt_text: string | null; rule_ref: string | null; image_id: number;
+  }>(
+    `SELECT id, chapter_id, title, caption, alt_text, rule_ref, image_id
+       FROM theory_figures WHERE status = 'published' ORDER BY chapter_id, position`,
+  );
+  const figBy = new Map<string, TheoryFigure[]>();
+  for (const f of figures) {
+    const list = figBy.get(f.chapter_id) ?? [];
+    list.push({ id: f.id, chapterId: f.chapter_id, title: f.title, caption: f.caption, alt: f.alt_text, ruleRef: f.rule_ref, imageId: f.image_id });
+    figBy.set(f.chapter_id, list);
+  }
+  const nodes = new Map<string, TheoryChapter>(
+    chapters.map((c) => [c.id, { id: c.id, title: c.title, description: c.description, figures: figBy.get(c.id) ?? [], children: [] }]),
+  );
+  const roots: TheoryChapter[] = [];
+  for (const c of chapters) {
+    const node = nodes.get(c.id)!;
+    const parent = c.parent_id ? nodes.get(c.parent_id) : undefined;
+    (parent ? parent.children : roots).push(node);
+  }
+  return roots;
 }

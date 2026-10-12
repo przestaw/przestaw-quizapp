@@ -1,14 +1,19 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, SectionBar } from '../../components/ui';
-import { getCourse, getModules, getQuestionIdsByModule, RANDOM_ID } from '../../db/repo';
+import { CHALLENGE_ID, getCourse, getModules, getQuestionIdsByModule } from '../../db/repo';
+import { useT } from '../../i18n';
 import { useProgress } from '../../lib/progress';
+import { toggleEnrolled, useSettings } from '../../lib/settings';
 import { useAsync } from '../../lib/useAsync';
 import { colors, font, radius, spacing } from '../../theme/theme';
 
 export default function CourseModules() {
+  const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const p = useProgress();
+  const { enrolled } = useSettings();
+  const isEnrolled = enrolled.includes(id);
   const { data, error } = useAsync(async () => {
     const [course, modules, ids] = await Promise.all([getCourse(id), getModules(id), getQuestionIdsByModule(id)]);
     return { course, modules, ids };
@@ -22,8 +27,13 @@ export default function CourseModules() {
       contentContainerStyle={{ padding: spacing.lg }}
       ListHeaderComponent={
         <View style={{ gap: spacing.sm }}>
-          <SectionBar title={data.course?.title ?? 'Kurs'} />
-          <Button label="Losowe pytania z kursu" variant="ghost" onPress={() => router.push(`/quiz/${RANDOM_ID}:${id}`)} />
+          <SectionBar title={data.course?.title ?? ''} />
+          <Button
+            label={isEnrolled ? `✓ ${t('courses.enrolled')} — ${t('courses.unenroll')}` : t('courses.enroll')}
+            variant={isEnrolled ? 'ghost' : 'primary'}
+            onPress={() => toggleEnrolled(id)}
+          />
+          <Button label={t('courses.random')} variant="ghost" onPress={() => router.push(`/quiz/${CHALLENGE_ID}:${id}`)} />
           <View style={{ height: spacing.sm }} />
         </View>
       }
@@ -42,7 +52,7 @@ export default function CourseModules() {
           >
             <Text style={styles.title}>{item.title}</Text>
             <Text style={styles.meta}>
-              {disabled ? 'Wkrótce' : `${good} / ${item.questionCount} pytań`}
+              {disabled ? t('courses.soon') : t('courses.progress', { good, total: item.questionCount })}
               {item.kind !== 'quiz' ? ` · ${item.kind}` : ''}
             </Text>
             {!disabled && (

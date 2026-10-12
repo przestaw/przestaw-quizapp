@@ -1,5 +1,6 @@
 import { ActivityIndicator, Image, ImageStyle, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useDbImage } from '../db/images';
+import { useT } from '../i18n';
 import { colors, radius } from '../theme/theme';
 
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
 };
 
 export function DbImage({ imageId, alt, style, maxHeight = 320, fixedSize }: Props) {
+  const t = useT();
   const { image, loading } = useDbImage(imageId);
   if (imageId == null) return null;
 
@@ -29,7 +31,7 @@ export function DbImage({ imageId, alt, style, maxHeight = 320, fixedSize }: Pro
   if (!image) {
     return (
       <View style={[styles.box, box, style, styles.center]}>
-        <Text style={styles.missing}>Brak grafiki</Text>
+        <Text style={styles.missing}>{t('common.missingImage')}</Text>
       </View>
     );
   }

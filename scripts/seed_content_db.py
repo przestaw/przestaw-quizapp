@@ -1,7 +1,7 @@
 """Seeduje content.db (kursy -> moduły -> pytania, grafiki jako BLOB) dla aplikacji.
 
 Użycie:
-    python scripts/seed_content_db.py                 # banki z konfiguracji LOADERS poniżej (teraz: content/test/seed.json)
+    python scripts/seed_content_db.py                 # banki z konfiguracji LOADERS poniżej (teraz: content/test/seed.json i theory.json)
     python scripts/seed_content_db.py --strict        # błąd, gdy brakuje grafiki lub dane są niespójne
     python scripts/seed_content_db.py --out assets/db/content.db
 
@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "db" / "schema_content.sql"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 DATA_DIR = ROOT / "content" / "test"
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 
@@ -129,7 +129,36 @@ def load_test_bank(ctx):
                     ctx.stats["options"] += 1
 
 
-LOADERS = [load_test_bank]
+def load_test_theory(ctx):
+    """Rozdziały teorii i plansze z content/test/theory.json; grafiki trafiają do tabeli images."""
+    path = DATA_DIR / "theory.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    root = ROOT / data["root"]
+    db = ctx.db
+
+    def add_chapter(ch, parent_id, position):
+        db.execute(
+            "INSERT INTO theory_chapters (id, parent_id, lang, title, description, position) VALUES (?,?,?,?,?,?)",
+            (ch["id"], parent_id, data["lang"], ch["title"], ch.get("description"), position),
+        )
+        for i, fig in enumerate(ch.get("figures", [])):
+            image_id = ctx.add_image(root / fig["file"], alt=fig.get("alt"), source=f"theory:{fig['file']}", rights=data["rights"])
+            if image_id is None:
+                continue  # add_image już zgłosiło brak pliku
+            db.execute(
+                "INSERT INTO theory_figures (id, chapter_id, title, caption, alt_text, rule_ref, image_id, source, position)"
+                " VALUES (?,?,?,?,?,?,?,?,?)",
+                (fig["id"], ch["id"], fig["title"], fig.get("caption"), fig.get("alt"), fig.get("rule_ref"), image_id, fig["file"], i),
+            )
+            ctx.stats["figures"] = ctx.stats.get("figures", 0) + 1
+        for i, child in enumerate(ch.get("children", [])):
+            add_chapter(child, ch["id"], i)
+
+    for i, ch in enumerate(data["chapters"]):
+        add_chapter(ch, None, i)
+
+
+LOADERS = [load_test_bank, load_test_theory]
 
 
 # ---------------------------------------------------------------- walidacja i poprawki
@@ -225,7 +254,7 @@ def main():
     problems = validate(ctx)
 
     # Wersja = hash zawartości gotowej bazy (nie plików wejściowych), żeby każda zmiana treści wymuszała podmianę w aplikacji
-    for table in ("courses", "modules", "questions", "answer_options", "explanation_images", "question_revisions"):
+    for table in ("courses", "modules", "questions", "answer_options", "explanation_images", "question_revisions", "theory_chapters", "theory_figures"):
         cols = [c[1] for c in db.execute(f"PRAGMA table_info({table})") if c[1] not in ("updated_at", "created_at")]
         for row in db.execute(f"SELECT {', '.join(cols)} FROM {table} ORDER BY 1, 2"):
             digest.update(repr(tuple(row)).encode("utf-8"))
@@ -261,7 +290,7 @@ def main():
     s = ctx.stats
     print(
         f"OK: kursy={s['courses']} moduły={s['modules']} pytania={s['questions']} opcje={s['options']} "
-        f"grafiki={s['images']} (odwołań {s['image_refs']}) poprawki={applied} wersja={version} "
+        f"grafiki={s['images']} (odwołań {s['image_refs']}) plansze={s.get('figures', 0)} poprawki={applied} wersja={version} "
         f"rozmiar={out.stat().st_size / 1e6:.1f} MB"
     )
     if ctx.warnings:

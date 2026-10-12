@@ -127,3 +127,30 @@ CREATE INDEX idx_options_question      ON answer_options(question_id, sort_order
 CREATE INDEX idx_expl_images_question  ON explanation_images(question_id, sort_order);
 CREATE INDEX idx_review_issues_q       ON review_issues(question_id, status);
 CREATE INDEX idx_revisions_q           ON question_revisions(question_id, revision);
+
+-- TEORIA: rozdziały (drzewo) i plansze/ryciny; grafiki w tabeli images
+CREATE TABLE theory_chapters (
+  id            TEXT PRIMARY KEY,
+  parent_id     TEXT REFERENCES theory_chapters(id) ON DELETE CASCADE,  -- NULL = rozdział najwyższego poziomu
+  lang          TEXT NOT NULL,
+  title         TEXT NOT NULL,
+  description   TEXT,
+  icon_image_id INTEGER REFERENCES images(id),
+  position      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE theory_figures (
+  id          TEXT PRIMARY KEY,
+  chapter_id  TEXT NOT NULL REFERENCES theory_chapters(id) ON DELETE CASCADE,
+  title       TEXT NOT NULL,
+  caption     TEXT,
+  alt_text    TEXT,
+  rule_ref    TEXT,                            -- odwołanie do przepisu, np. 'Reguła 1'
+  image_id    INTEGER NOT NULL REFERENCES images(id),
+  source      TEXT,                            -- plik/skrypt, z którego pochodzi grafika
+  status      TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published', 'retired')),
+  position    INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX idx_theory_chapters_parent ON theory_chapters(parent_id, position);
+CREATE INDEX idx_theory_figures_chapter ON theory_figures(chapter_id, position);

@@ -17,7 +17,7 @@ Dokument opisuje **stan faktyczny** (v0.0.1) oraz **plan** (oznaczony jako PLAN)
 │  src/app/  ekrany, expo-router + prawy drawer │
 │  src/   motyw, komponenty, logika, dane       │
 └───────────────────────────────────────────────┘
-        ▲ content.db z content/test przez scripts/seed_content_db.py; plansze przez scripts/build_data.py
+        ▲ content.db (pytania i teoria) z content/test przez scripts/seed_content_db.py
 ```
 
 - **Natywnie:** korzeń repo to jednocześnie projekt Gradle i JS. Natywny moduł to standardowe `app/` (`:app`), a trasy expo-router
@@ -36,10 +36,10 @@ Dokument opisuje **stan faktyczny** (v0.0.1) oraz **plan** (oznaczony jako PLAN)
 | `index.tsx` | Start: XP, passa, rekord, postęp ogólny, szybki start |
 | `courses.tsx` | Lista **kursów** z bazy (ikona, liczba modułów i pytań) |
 | `course/[id].tsx` | Lista **modułów** kursu z postępem; losowe pytania z kursu |
-| `practice.tsx` | Wyzwanie: 20 losowych pytań (miejsce na SRS/egzamin — PLAN) |
-| `theory.tsx` | Plansze PNG (podgląd pełnoekranowy) |
-| `settings.tsx` | Reset postępów, informacje |
-| `quiz/[id].tsx` | Sesja quizu: moduł, `random` albo `random:<courseId>`; stan resetowany po opuszczeniu ekranu |
+| `practice.tsx` | Wyzwanie: losowe pytania z zapisanych kursów (miejsce na SRS/egzamin — PLAN) |
+| `theory.tsx` | Teoria z bazy: rozdziały i karty → plansze; podgląd pełnoekranowy |
+| `settings.tsx` | Język interfejsu (PL/EN), rozmiar lekcji (15/30/45/60) i wyzwania (5/10/15/20/30), kolor belek (7 predefiniowanych), reset postępów |
+| `quiz/[id].tsx` | Sesja quizu: lekcja z modułu, `challenge` (zapisane kursy) albo `challenge:<courseId>`; stan resetowany po opuszczeniu ekranu |
 
 ### 1.3 Kod wspólny (`src/`)
 
@@ -48,11 +48,11 @@ Dokument opisuje **stan faktyczny** (v0.0.1) oraz **plan** (oznaczony jako PLAN)
 - `components/DbImage.tsx`, `QuizParts.tsx` — grafiki z SQLite; odpowiedzi tekstowe/graficzne/mieszane; uzasadnienie z grafikami.
 - `db/` — `content.ts` (otwarcie i podmiana bazy), `repo.ts` (zapytania), `images.ts` (BLOB → `data:` URI, cache), `types.ts`, `contentVersion.ts` (generowany).
 - `lib/progress.ts` — magazyn postępów (patrz 2.1); `lib/useAsync.ts` — loader asynchroniczny.
-- `data/plansze.ts` — generowany rejestr plansz teorii.
+- `lib/settings.ts` — ustawienia (AsyncStorage `settings.v1`: język, rozmiary sesji, kolor belek, zapisane kursy); `i18n/` — słowniki interfejsu (`pl.ts`, `en.ts`), kolejny język = nowy plik i wpis w `LANGS`.
 
 ### 1.4 Przepływ quizu
 
-1. `getSession(id)` zwraca pytania modułu albo 20 losowych (`random`, `random:<courseId>`), tylko `status = 'published'`.
+1. `getLesson` zwraca z modułu `lessonSize` pytań (najpierw nieopanowane), `getChallenge` — `challengeSize` losowych pytań z zapisanych kursów; tylko `status = 'published'`.
 2. Użytkownik wybiera opcje (pojedynczy/wielokrotny wybór — `type = 'multi'`).
 3. „Sprawdź" → `isCorrect` (zbiór wybranych == zbiór poprawnych) → `recordAnswer(id, correct)`: +10 XP / +2 XP, passa.
 4. Wyświetlane: werdykt, uzasadnienie z grafikami, `mnemonic`; grafika pytania i grafiki odpowiedzi z `images` (SQLite).
@@ -62,11 +62,10 @@ Dokument opisuje **stan faktyczny** (v0.0.1) oraz **plan** (oznaczony jako PLAN)
 
 | Skrypt | Wynik |
 |---|---|
-| `scripts/seed_content_db.py` (`npm run db:seed`) | `assets/db/content.db` + `src/db/contentVersion.ts` (pytania, grafiki w BLOB) |
-| `scripts/build_data.py` (`npm run build:data`) | plansze → `assets/plansze/` + `src/data/plansze.ts` |
+| `scripts/seed_content_db.py` (`npm run db:seed`) | `assets/db/content.db` + `src/db/contentVersion.ts` (pytania, teoria, grafiki w BLOB) |
 | `scripts/make_test_assets.py` | grafiki testowe i branding (proste kształty), patrz `doc/MIGRACJA.md` |
 
-Szczegóły seeda i obiegu poprawek: **`DB_CONTENT_PLAN.md`**.
+Szczegóły seeda i obiegu poprawek: **`DB_CONTENT_PLAN.md`**. Poziomy, powtórki i wyzwania: **`GAMIFICATION_DESIGN.md`**.
 Identyfikatory pytań/opcji to stabilne UUID z banku źródłowego — nie zmieniać, na nich opiera się zapis postępów.
 
 ---
@@ -79,10 +78,10 @@ Identyfikatory pytań/opcji to stabilne UUID z banku źródłowego — nie zmien
 |---|---|---|
 | Treść: kursy → moduły → pytania → opcje | `assets/db/content.db` (SQLite, tylko do odczytu) | w APK; przy starcie kopiowana do katalogu bazy aplikacji, podmieniana po zmianie `content_version` |
 | Grafiki pytań, odpowiedzi, uzasadnień, ikony kursów | tabela `images` (BLOB, dedup po sha256) | `DbImage` → `data:` URI; opcja i uzasadnienie mogą mieć grafikę |
-| Plansze teorii | `assets/plansze/*.png` + `plansze.ts` | jeszcze poza bazą (`figures` — PLAN) |
+| Plansze teorii | tabele `theory_chapters`/`theory_figures` + `images` | rozdziały → karty → plansze z odwołaniem do przepisu i opisem alternatywnym |
 | Postępy użytkownika | AsyncStorage, klucz `progress.v1` | `{ xp, streak, bestStreak, answered: {questionId: bool} }`, zapis po każdej odpowiedzi |
 
-Dane w repozytorium to zestaw testowy `content/test/seed.json`.
+Dane w repozytorium to zestaw testowy `content/test/` (`seed.json`, `theory.json`).
 
 ### 2.2 Baza użytkownika `user.db` — PLAN
 

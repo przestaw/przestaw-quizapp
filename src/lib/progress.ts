@@ -62,3 +62,12 @@ export function useProgress(): Progress {
   }, []);
   return p;
 }
+
+/** Wczytuje zapisane postępy (jeśli jeszcze nie wczytano) — dla kodu spoza komponentów. */
+export function loadProgress(): Promise<void> {
+  return load();
+}
+
+export function getProgress(): Progress {
+  return state;
+}

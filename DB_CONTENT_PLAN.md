@@ -26,6 +26,7 @@ meta (schema_version, content_version, built_at)
 | `questions` | treść + `status`, `key_status`, `source_ref`, `explanation_sources` (JSON), `revision`, `updated_at` |
 | `answer_options` | **`text` może być NULL** — odpowiedź może być samą grafiką (`image_id`) albo tekstem z grafiką; `CHECK (text IS NOT NULL OR image_id IS NOT NULL)` |
 | `explanation_images` | dowolna liczba grafik pod tekstem uzasadnienia, z `caption` i `alt_text`, w kolejności `sort_order` |
+| `theory_chapters` / `theory_figures` | **teoria**: drzewo rozdziałów (`parent_id`) i plansze (`image_id` → `images`, `rule_ref`, `alt_text`, `status`). Treść w `content/test/theory.json`, ładowana przez `load_test_theory` |
 | `images` | **BLOB w SQLite**; `sha256 UNIQUE` (ten sam plik = jeden wiersz), `mime`, `width/height`, `alt_text`, `source`, `rights` |
 
 Grafiki są obsługiwane w trzech miejscach: **pytanie**, **odpowiedź**, **uzasadnienie** (+ ikona/hero kursu).
@@ -51,14 +52,14 @@ Wynik dla zestawu testowego: **2 kursy, 3 moduły, 5 pytań, 13 opcji, 3 grafiki
 | Plik | Rola |
 |---|---|
 | `content.ts` | otwiera `content.db`; gdy `meta.content_version` ≠ `CONTENT_VERSION`, **podmienia bazę** z assetu (`importDatabaseFromAssetAsync`, `forceOverwrite`) |
-| `repo.ts` | `getCourses/getModules/getSession/getTotals…`; aplikacja pokazuje tylko `status = 'published'` |
+| `repo.ts` | `getCourses/getModules/getLesson/getChallenge/getTotals/getTheory…`; aplikacja pokazuje tylko `status = 'published'` |
 | `images.ts` | czyta BLOB, buduje `data:` URI, cache LRU (80), hook `useDbImage` |
 | `components/DbImage.tsx` | wyświetla grafikę z zachowaniem proporcji (`width/height` z bazy), stan ładowania i „Brak grafiki" |
 | `components/QuizParts.tsx` | `OptionCard` (tekst / grafika / oba + `feedback`), `ExplanationBlock` (tekst + grafiki z podpisami) |
 | `components/ContentGate.tsx` | ekran „Przygotowuję bazę…" przy pierwszym starcie (kopiowanie assetu) |
 
 Nawigacja odzwierciedla drzewo: **Kursy → Moduły kursu → Quiz** (`courses.tsx`, `course/[id].tsx`, `quiz/[id].tsx`);
-sesja to moduł, `random` (cała baza) albo `random:<courseId>`.
+sesja to lekcja z modułu, `challenge` (zapisane kursy) albo `challenge:<courseId>`.
 
 ### 1.4 Ograniczenia obecnej wersji
 

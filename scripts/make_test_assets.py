@@ -5,7 +5,6 @@ Użycie:
 
 Wynik (deterministyczny, opis w doc/MIGRACJA.md):
     content/test/images/*.png   ikony kursów i grafiki pytań dla content/test/seed.json
-    content/test/plansze/*.png  plansze teorii dla scripts/build_data.py
     content/test/theory/*.png   plansze rozdziałów teorii dla content/test/theory.json
     assets/*.png                ikona, splash i warstwy ikony adaptacyjnej (app.json)
     app/src/main/res/...        ikony launchera i splash natywnej powłoki
@@ -80,9 +79,6 @@ def test_content():
     save(images / "course-icon-1.png", canvas(96, 96, PANEL, [("circle", 0.5, 0.5, 0.38, ACCENT)]))
     save(images / "course-icon-2.png", canvas(96, 96, PANEL, [("rect", 0.2, 0.2, 0.8, 0.8, STEEL)]))
     save(images / "question-1.png", canvas(320, 240, PANEL, [("rect", 0.1, 0.2, 0.9, 0.8, STEEL), ("circle", 0.5, 0.5, 0.15, GOLD)]))
-    plansze = ROOT / "content" / "test" / "plansze"
-    save(plansze / "plansza_testowa_1.png", canvas(400, 300, BG, [("rect", 0.1, 0.1, 0.9, 0.9, PANEL), ("circle", 0.3, 0.5, 0.12, ACCENT)]))
-    save(plansze / "plansza_testowa_2.png", canvas(400, 300, BG, [("rect", 0.1, 0.1, 0.9, 0.9, PANEL), ("circle", 0.7, 0.5, 0.12, GOLD)]))
 
 
 def theory_images():

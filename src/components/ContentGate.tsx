@@ -1,15 +1,18 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { getContentDb } from '../db/content';
+import { useT } from '../i18n';
+import { settingsReady } from '../lib/settings';
 import { colors, font, spacing } from '../theme/theme';
 
-/** Czeka na przygotowanie bazy treści (przy pierwszym starcie kopiowanie assetu ~20 MB). */
+/** Czeka na bazę treści (przy pierwszym starcie kopiowanie ~22 MB) i na wczytanie ustawień. */
 export function ContentGate({ children }: { children: ReactNode }) {
+  const t = useT();
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
 
   useEffect(() => {
-    getContentDb()
+    Promise.all([getContentDb(), settingsReady])
       .then(() => setState('ready'))
       .catch((e) => {
         setError(String(e?.message ?? e));
@@ -23,11 +26,11 @@ export function ContentGate({ children }: { children: ReactNode }) {
       {state === 'loading' ? (
         <>
           <ActivityIndicator color={colors.primary} size="large" />
-          <Text style={{ color: colors.textDim, fontSize: font.sm }}>Przygotowuję bazę pytań…</Text>
+          <Text style={{ color: colors.textDim, fontSize: font.sm }}>{t('gate.loading')}</Text>
         </>
       ) : (
         <>
-          <Text style={{ color: colors.errorBorder, fontSize: font.md, fontWeight: '700' }}>Nie udało się otworzyć bazy</Text>
+          <Text style={{ color: colors.errorBorder, fontSize: font.md, fontWeight: '700' }}>{t('gate.error')}</Text>
           <Text style={{ color: colors.textDim, fontSize: font.xs }}>{error}</Text>
         </>
       )}

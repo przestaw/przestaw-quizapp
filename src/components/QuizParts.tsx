@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useT } from '../i18n';
 import type { ExplanationImage, Option } from '../db/types';
+import { useAccent } from '../lib/settings';
 import { colors, font, radius, spacing } from '../theme/theme';
 import { DbImage } from './DbImage';
 
@@ -35,10 +37,12 @@ export function OptionCard({ option, index, selected, checked, onPress }: Option
 }
 
 export function ExplanationBlock({ text, images }: { text: string | null; images: ExplanationImage[] }) {
+  const t = useT();
+  const accent = useAccent();
   if (!text && images.length === 0) return null;
   return (
-    <View style={styles.expl}>
-      <Text style={styles.label}>EXPLANATION</Text>
+    <View style={[styles.expl, { borderColor: accent.line }]}>
+      <Text style={[styles.label, { color: accent.line }]}>{t('quiz.explanation')}</Text>
       {text && <Text style={styles.text}>{text}</Text>}
       {images.map((im) => (
         <View key={im.imageId} style={{ gap: 4 }}>
@@ -59,8 +63,8 @@ const styles = StyleSheet.create({
   letterText: { color: colors.text, fontWeight: '700', fontSize: font.sm },
   optionText: { color: colors.text, fontSize: font.sm, lineHeight: 20 },
   feedback: { color: colors.textDim, fontSize: font.xs, marginTop: 4, marginLeft: spacing.sm, fontStyle: 'italic' },
-  expl: { backgroundColor: colors.panel, borderColor: colors.steelLight, borderWidth: 1, borderRadius: radius, padding: spacing.md, gap: spacing.sm },
-  label: { color: colors.steelLight, fontSize: font.xs, fontWeight: '800', letterSpacing: 1.2 },
+  expl: { backgroundColor: colors.panel, borderWidth: 1, borderRadius: radius, padding: spacing.md, gap: spacing.sm },
+  label: { fontSize: font.xs, fontWeight: '800', letterSpacing: 1.2 },
   text: { color: colors.text, fontSize: font.sm, lineHeight: 20 },
   caption: { color: colors.textDim, fontSize: font.xs },
 });

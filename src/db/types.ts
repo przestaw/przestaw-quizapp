@@ -42,3 +42,21 @@ export type QuizModule = {
   kind: string;
   questionCount: number;
 };
+
+export type TheoryFigure = {
+  id: string;
+  chapterId: string;
+  title: string;
+  caption: string | null;
+  alt: string | null;
+  ruleRef: string | null;
+  imageId: number;
+};
+
+export type TheoryChapter = {
+  id: string;
+  title: string;
+  description: string | null;
+  figures: TheoryFigure[];
+  children: TheoryChapter[];
+};

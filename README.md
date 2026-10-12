@@ -14,10 +14,10 @@ więc Run działa bez Metro. Do szybkiej pracy z hot reload usuń tę linię i u
 - `app/`, `build.gradle`, `settings.gradle`, `gradle/` — natywny projekt Android (moduł `:app`).
 - `src/app/` — ekrany (expo-router, **prawy drawer**): Start, Kursy, Wyzwania, Teoria, Ustawienia, `quiz/[id]`.
 - `src/` — motyw (czarny, kanciasty), warstwa bazy `src/db` (expo-sqlite), komponenty, postępy (AsyncStorage).
-- `db/schema_content.sql` + `scripts/seed_content_db.py` (`npm run db:seed`) — generuje `assets/db/content.db` (kursy → moduły → pytania, grafiki w BLOB).
-- `scripts/build_data.py` (`npm run build:data`) — plansze teorii z `content/test/plansze`.
-- `content/test/` — dane testowe (`seed.json`, grafiki generowane skryptem `scripts/make_test_assets.py`); opis w `doc/MIGRACJA.md`.
+- `db/schema_content.sql` + `scripts/seed_content_db.py` (`npm run db:seed`) — generuje `assets/db/content.db` (kursy → moduły → pytania, teoria, grafiki w BLOB).
+- `content/test/` — dane testowe (`seed.json`, `theory.json`, grafiki generowane skryptem `scripts/make_test_assets.py`); opis w `doc/MIGRACJA.md`.
 - `content/corrections/` — poprawki treści nakładane przy seedzie; zob. `DB_CONTENT_PLAN.md`.
+- `GAMIFICATION_DESIGN.md` — propozycja poziomów, powtórek i wyzwań.
 
 Repozytorium nie zawiera treści (pytań, teorii, grafik tematycznych): kod pochodzi z przepisanej historii aplikacji,
 a dane to wyłącznie zestaw testowy. Mapowanie i audyt: `doc/MIGRACJA.md`, `doc/AUDYT.md`.

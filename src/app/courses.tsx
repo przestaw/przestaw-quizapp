@@ -3,10 +3,15 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 import { DbImage } from '../components/DbImage';
 import { SectionBar } from '../components/ui';
 import { getCourses } from '../db/repo';
+import { useT } from '../i18n';
+import { useAccent, useSettings } from '../lib/settings';
 import { useAsync } from '../lib/useAsync';
 import { colors, font, radius, spacing } from '../theme/theme';
 
 export default function Courses() {
+  const t = useT();
+  const accent = useAccent();
+  const { enrolled } = useSettings();
   const { data, error } = useAsync(getCourses, []);
 
   if (error) return <Text style={styles.err}>{error}</Text>;
@@ -15,7 +20,7 @@ export default function Courses() {
   return (
     <FlatList
       contentContainerStyle={{ padding: spacing.lg }}
-      ListHeaderComponent={<SectionBar title={`Kursy · ${data.length}`} />}
+      ListHeaderComponent={<SectionBar title={t('courses.header', { n: data.length })} />}
       data={data}
       keyExtractor={(c) => c.id}
       ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
@@ -24,9 +29,9 @@ export default function Courses() {
           <DbImage imageId={item.iconImageId} fixedSize={56} />
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>{item.title}</Text>
-            <Text style={styles.meta}>
-              {item.moduleCount} modułów · {item.questionCount} pytań
-              {item.kind !== 'quiz' ? ` · ${item.kind}` : ''}
+            <Text style={[styles.meta, { color: accent.line }]}>
+              {t('courses.counts', { m: item.moduleCount, q: item.questionCount })}
+              {enrolled.includes(item.id) ? ` · ✓ ${t('courses.enrolled')}` : ''}
             </Text>
             {item.description && (
               <Text style={styles.desc} numberOfLines={2}>
@@ -43,7 +48,7 @@ export default function Courses() {
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', gap: spacing.md, backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: radius, padding: spacing.md },
   title: { color: colors.text, fontSize: font.md, fontWeight: '700' },
-  meta: { color: colors.steelLight, fontSize: font.xs, marginTop: 2 },
+  meta: { fontSize: font.xs, marginTop: 2 },
   desc: { color: colors.textDim, fontSize: font.xs, marginTop: 4 },
   err: { color: colors.errorBorder, padding: spacing.lg },
 });

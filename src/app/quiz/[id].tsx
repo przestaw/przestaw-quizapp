@@ -4,8 +4,10 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { DbImage } from '../../components/DbImage';
 import { ExplanationBlock, OptionCard } from '../../components/QuizParts';
 import { Button, Panel } from '../../components/ui';
-import { getModule, getSession, isCorrect, RANDOM_ID } from '../../db/repo';
-import { recordAnswer } from '../../lib/progress';
+import { CHALLENGE_ID, getChallenge, getLesson, getModule, isCorrect } from '../../db/repo';
+import { tNow, useT } from '../../i18n';
+import { getProgress, loadProgress, recordAnswer } from '../../lib/progress';
+import { getSettings } from '../../lib/settings';
 import { useAsync } from '../../lib/useAsync';
 import { colors, font, spacing } from '../../theme/theme';
 
@@ -17,12 +19,22 @@ export default function QuizScreen() {
   return <QuizSession key={`${id}-${epoch}`} id={id} />;
 }
 
+/** Lekcja (moduł) lub wyzwanie ('challenge' = zapisane kursy, 'challenge:<courseId>' = jeden kurs). */
+async function loadSession(id: string) {
+  await loadProgress();
+  const s = getSettings();
+  if (id === CHALLENGE_ID || id.startsWith(`${CHALLENGE_ID}:`)) {
+    const courseIds = id.includes(':') ? [id.split(':')[1]] : s.enrolled;
+    return { questions: await getChallenge(courseIds, s.challengeSize), title: tNow('quiz.challenge') };
+  }
+  const [questions, module] = await Promise.all([getLesson(id, s.lessonSize, getProgress().answered), getModule(id)]);
+  return { questions, title: module?.title ?? tNow('quiz.lesson') };
+}
+
 function QuizSession({ id }: { id: string }) {
+  const t = useT();
   const [run, setRun] = useState(0); // zmiana = nowa sesja ("Jeszcze raz")
-  const { data, error } = useAsync(async () => {
-    const [questions, module] = await Promise.all([getSession(id), id.startsWith(RANDOM_ID) ? null : getModule(id)]);
-    return { questions, title: module?.title ?? 'Wyzwanie' };
-  }, [id, run]);
+  const { data, error } = useAsync(() => loadSession(id), [id, run]);
 
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
@@ -36,7 +48,7 @@ function QuizSession({ id }: { id: string }) {
   if (questions.length === 0) {
     return (
       <View style={styles.center}>
-        <Text style={styles.text}>Brak pytań w tym module.</Text>
+        <Text style={styles.text}>{t('quiz.empty')}</Text>
       </View>
     );
   }
@@ -48,10 +60,10 @@ function QuizSession({ id }: { id: string }) {
         <Text style={styles.big}>
           {good} / {questions.length}
         </Text>
-        <Text style={styles.dim}>poprawnych odpowiedzi</Text>
+        <Text style={styles.dim}>{t('quiz.score')}</Text>
         <View style={{ gap: spacing.sm, alignSelf: 'stretch', paddingHorizontal: spacing.xl }}>
           <Button
-            label="Jeszcze raz"
+            label={t('quiz.again')}
             onPress={() => {
               setIndex(0);
               setResults([]);
@@ -60,7 +72,7 @@ function QuizSession({ id }: { id: string }) {
               setRun((r) => r + 1);
             }}
           />
-          <Button label="Zakończ" variant="ghost" onPress={() => router.replace('/courses')} />
+          <Button label={t('quiz.finish')} variant="ghost" onPress={() => router.replace('/courses')} />
         </View>
       </View>
     );
@@ -105,7 +117,7 @@ function QuizSession({ id }: { id: string }) {
         <Text style={styles.question}>{q.text}</Text>
         <DbImage imageId={q.imageId} alt={q.imageAlt} />
         {q.hint && <Text style={styles.hint}>💡 {q.hint}</Text>}
-        {q.multi && <Text style={styles.dim}>Wybierz wszystkie poprawne odpowiedzi.</Text>}
+        {q.multi && <Text style={styles.dim}>{t('quiz.multi')}</Text>}
 
         {q.options.map((o, i) => (
           <OptionCard key={o.id} option={o} index={i} selected={selected.includes(o.id)} checked={checked} onPress={() => toggle(o.id)} />
@@ -114,12 +126,12 @@ function QuizSession({ id }: { id: string }) {
         {checked && (
           <>
             <Panel style={{ borderColor: ok ? colors.successBorder : colors.errorBorder, backgroundColor: ok ? colors.successSoft : colors.errorSoft }}>
-              <Text style={[styles.verdict, { color: ok ? colors.successBorder : colors.errorBorder }]}>{ok ? 'Dobrze!' : 'Niepoprawnie'}</Text>
+              <Text style={[styles.verdict, { color: ok ? colors.successBorder : colors.errorBorder }]}>{ok ? t('quiz.correct') : t('quiz.incorrect')}</Text>
             </Panel>
             <ExplanationBlock text={q.explanation} images={q.explanationImages} />
             {q.mnemonic && (
               <Panel style={{ borderColor: colors.gold, backgroundColor: colors.goldSoft }}>
-                <Text style={[styles.label, { color: colors.gold }]}>MEMORY AID</Text>
+                <Text style={[styles.label, { color: colors.gold }]}>{t('quiz.memoryAid')}</Text>
                 <Text style={styles.text}>{q.mnemonic}</Text>
               </Panel>
             )}
@@ -129,9 +141,9 @@ function QuizSession({ id }: { id: string }) {
 
       <View style={styles.footer}>
         {checked ? (
-          <Button label={index + 1 === questions.length ? 'Zakończ' : 'Dalej'} onPress={next} />
+          <Button label={index + 1 === questions.length ? t('quiz.finish') : t('quiz.next')} onPress={next} />
         ) : (
-          <Button label="Sprawdź" onPress={check} disabled={selected.length === 0} />
+          <Button label={t('quiz.check')} onPress={check} disabled={selected.length === 0} />
         )}
       </View>
     </View>
