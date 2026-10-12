@@ -64,6 +64,19 @@ export async function getQuestionIdsByModule(courseId: string): Promise<Record<s
   return out;
 }
 
+/** Id pytań quizowych (bez duplikatów z M:N) pogrupowane po kursie — do liczenia postępu kursów. */
+export async function getQuestionIdsByCourse(courseIds: string[]): Promise<Record<string, string[]>> {
+  if (courseIds.length === 0) return {};
+  const db = await getContentDb();
+  const rows = await db.getAllAsync<{ course_id: string; id: string }>(
+    `SELECT DISTINCT m.course_id, q.id FROM questions q JOIN modules m ON m.id = q.module_id
+      WHERE ${PUBLISHED} AND m.kind = 'quiz' AND m.course_id IN (${courseIds.map(() => '?').join(',')})`,
+    courseIds,
+  );
+  const out: Record<string, string[]> = {};
+  for (const r of rows) (out[r.course_id] ||= []).push(r.id);
+  return out;
+}
 /** Liczba pytań quizowych w podanych kursach (puste = wszystkie). */
 export async function getTotals(courseIds: string[] = []): Promise<{ questions: number }> {
   const db = await getContentDb();

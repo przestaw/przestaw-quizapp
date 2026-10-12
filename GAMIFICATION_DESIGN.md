@@ -23,6 +23,9 @@ Wszystko opiera się na `question_id`, nie na parze (moduł, pytanie):
 - Metryki modułu (postęp, najlepszy wynik, gotowość, liczba pytań do powtórki) liczone w locie: `module_questions ⨝ question_state`.
   Pytanie wspólne dla dwóch modułów zalicza się w obu naraz.
 
+**„Opanowane" (dziś):** ostatnia odpowiedź na pytanie była poprawna. Liczniki na Starcie i w „Moje kursy" biorą pod uwagę tylko pytania
+**zapisanych** kursów. Docelowo „opanowane" = stopień powtórek ≥ 3 (interwał ≥ 8 dni).
+
 ## 3. Poziomy i XP
 
 - **XP za odpowiedź:** +15 za poprawną, +2 za błędną. Premia za passę w wyzwaniu: +5 co 5 poprawnych z rzędu.
