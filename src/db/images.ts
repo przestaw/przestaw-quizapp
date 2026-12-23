@@ -1,3 +1,4 @@
+// Grafiki z content.db (tabela `images`) jako data URI, z pamięcią podręczną LRU i hookiem dla widoków.
 import { useEffect, useState } from 'react';
 import { getContentDb } from './content';
 
@@ -5,6 +6,7 @@ export type DbImageData = { uri: string; width: number | null; height: number | 
 
 const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
+/** Koduje bajty do Base64 (z dopełnieniem `=`). */
 export function toBase64(bytes: Uint8Array): string {
   const parts: string[] = [];
   const n = bytes.length;
@@ -22,6 +24,7 @@ export function toBase64(bytes: Uint8Array): string {
 const MAX_CACHE = 80;
 const cache = new Map<number, Promise<DbImageData | null>>();
 
+/** Grafika po id jako data URI z wymiarami (cache LRU do 80 pozycji); null = brak w bazie. */
 export function getImage(id: number): Promise<DbImageData | null> {
   const hit = cache.get(id);
   if (hit) {
@@ -44,6 +47,7 @@ export function getImage(id: number): Promise<DbImageData | null> {
   return p;
 }
 
+/** Hook wczytujący grafikę po id; `loading` = true do czasu wczytania grafiki dla bieżącego id (id puste → brak grafiki). */
 export function useDbImage(id: number | null | undefined): { image: DbImageData | null; loading: boolean } {
   const [state, setState] = useState<{ id: number | null; image: DbImageData | null }>({ id: null, image: null });
   useEffect(() => {

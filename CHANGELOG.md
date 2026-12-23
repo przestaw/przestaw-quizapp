@@ -4,6 +4,12 @@ Historia wydań, od najnowszego. Każdy wpis odpowiada kamieniowi przepisanej hi
 
 ---
 
+## v0.2.0 (2026-12-23) — wspólny silnik i samodzielne demo
+
+- Silnik działa jako submoduł lub samodzielna aplikacja z kursami matematyki PL i EN.
+- Schemat 14, egzaminy, powtórki, XP, słownik, karty teorii i dźwięki. Postępy i ustawienia przechowuje SQLite.
+- Przed wersją 1.0.0 nie gwarantujemy zgodności wstecznej. Demo nie importuje postępów z AsyncStorage.
+
 ## v0.1.0 (2026-10-12) — ustawienia, języki i teoria w bazie
 
 - Ustawienia: język interfejsu (PL/EN), rozmiar lekcji (15/30/45/60) i wyzwania (5/10/15/20/30), kolor belek (7 do wyboru), odpowiedź po dotknięciu (domyślnie wyłączona).

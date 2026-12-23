@@ -1,5 +1,6 @@
+// Połączenie z bazą treści (content.db, tylko odczyt). Przy niezgodnej wersji baza jest podmieniana kopią z zasobów aplikacji.
 import * as SQLite from 'expo-sqlite';
-import { CONTENT_VERSION } from './contentVersion';
+import { CONTENT_VERSION } from '@quiz/contentVersion';
 
 const DB_NAME = 'content.db';
 
@@ -14,22 +15,40 @@ async function installedVersion(db: SQLite.SQLiteDatabase): Promise<string | nul
   }
 }
 
-async function open(): Promise<SQLite.SQLiteDatabase> {
-  let db = await SQLite.openDatabaseAsync(DB_NAME);
-  if ((await installedVersion(db)) === CONTENT_VERSION) return db;
-
-  // Baza treści jest tylko do odczytu, więc przy zmianie wersji podmieniamy ją w całości.
-  await db.closeAsync();
+async function installDb(): Promise<SQLite.SQLiteDatabase> {
+  // Baza treści jest tylko do odczytu, więc przy zmianie wersji usuwamy ją razem z plikami -wal/-shm i wgrywamy nową.
+  try {
+    await SQLite.deleteDatabaseAsync(DB_NAME);
+  } catch {
+    // brak pliku — nic do usunięcia
+  }
   await SQLite.importDatabaseFromAssetAsync(DB_NAME, {
-    assetId: require('../../assets/db/content.db'),
+    assetId: require('@quiz/assets/db/content.db'),
     forceOverwrite: true,
   });
-  db = await SQLite.openDatabaseAsync(DB_NAME);
+  const db = await SQLite.openDatabaseAsync(DB_NAME);
   const v = await installedVersion(db);
   if (v !== CONTENT_VERSION) throw new Error(`Nieoczekiwana wersja treści: ${v} (oczekiwano ${CONTENT_VERSION})`);
   return db;
 }
 
+async function open(): Promise<SQLite.SQLiteDatabase> {
+  let db: SQLite.SQLiteDatabase | null = null;
+  try {
+    db = await SQLite.openDatabaseAsync(DB_NAME);
+    if ((await installedVersion(db)) === CONTENT_VERSION) return db;
+  } catch {
+    // uszkodzona lub niezgodna baza z poprzedniej wersji — zostanie podmieniona
+  }
+  try {
+    await db?.closeAsync();
+  } catch {
+    // połączenie już zamknięte
+  }
+  return installDb();
+}
+
+/** Wspólne połączenie z content.db (otwierane raz; po błędzie kolejne wywołanie ponawia próbę). */
 export function getContentDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
     dbPromise = open().catch((e) => {

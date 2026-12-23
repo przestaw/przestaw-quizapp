@@ -1,45 +1,72 @@
 import { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import type { Tone } from '../db/types';
 import { useAccent } from '../lib/settings';
-import { colors, font, radius, spacing } from '../theme/theme';
+import { colors, font, radius, spacing } from '@quiz/theme';
 
 export function Panel({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   return <View style={[styles.panel, style]}>{children}</View>;
 }
 
-/** Belka sekcji w kolorze wybranym w ustawieniach. */
+const TONES: Record<Tone, { backgroundColor: string; color: string }> = {
+  success: { backgroundColor: colors.successSoft, color: colors.successBorder },
+  gold: { backgroundColor: colors.goldSoft, color: colors.gold },
+  neutral: { backgroundColor: colors.panelAlt, color: colors.textDim },
+};
+
+/** Znacznik (odznaka modułu, tag karty) w jednym z trzech odcieni. */
+export function Badge({ label, tone, style }: { label: string; tone: Tone; style?: TextStyle }) {
+  return <Text style={[styles.badge, TONES[tone] ?? TONES.neutral, style]}>{label}</Text>;
+}
+
+/** Nagłówek sekcji: półprzezroczysty akcent na powierzchni, bez lewego paska — jeden styl w całej aplikacji. */
 export function SectionBar({ title }: { title: string }) {
   const accent = useAccent();
   return (
-    <View style={[styles.bar, { backgroundColor: accent.bar, borderLeftColor: accent.line }]}>
+    <View style={[styles.bar, { backgroundColor: accent.section }]}>
       <Text style={styles.barText}>{title.toUpperCase()}</Text>
     </View>
   );
 }
 
+type ButtonVariant = 'primary' | 'tonal' | 'text';
+
+/**
+ * Jedyny przycisk aplikacji. primary = pełny akcent (jedna taka akcja na ekran), tonal = akcent z niską alfą (akcje drugorzędne),
+ * text = sam tekst w akcencie (trzeciorzędne). Kolory wyłącznie z wybranego akcentu.
+ */
 export function Button({
   label,
   onPress,
   variant = 'primary',
+  icon,
   disabled,
 }: {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'ghost';
+  variant?: ButtonVariant;
+  icon?: keyof typeof Ionicons.glyphMap;
   disabled?: boolean;
 }) {
+  const accent = useAccent();
+  const bg = variant === 'primary' ? accent.fill : variant === 'tonal' ? accent.tint : 'transparent';
+  const fg = variant === 'primary' ? '#FFFFFF' : accent.light;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [
-        styles.btn,
-        variant === 'ghost' ? styles.btnGhost : styles.btnPrimary,
-        disabled && { opacity: 0.4 },
-        pressed && { opacity: 0.8 },
-      ]}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => [styles.btn, { backgroundColor: bg }, disabled && { opacity: 0.4 }, pressed && !disabled && styles.btnPressed]}
     >
-      <Text style={styles.btnText}>{label}</Text>
+      {({ pressed }) => (
+        <>
+          {pressed && !disabled && <View pointerEvents="none" style={styles.pressOverlay} />}
+          {icon && <Ionicons name={icon} size={20} color={fg} style={{ marginRight: spacing.sm }} />}
+          <Text style={[styles.btnText, { color: fg }]}>{label}</Text>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -126,6 +153,7 @@ export function Field({ title, desc, children }: { title: string; desc?: string;
 }
 
 const styles = StyleSheet.create({
+  badge: { fontSize: font.xs, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius, overflow: 'hidden' },
   panel: {
     backgroundColor: colors.panel,
     borderColor: colors.border,
@@ -134,17 +162,24 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   bar: {
-    borderLeftWidth: 4,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
   barText: { color: colors.text, fontSize: font.xs, fontWeight: '700', letterSpacing: 1.2 },
-  btn: { paddingVertical: 14, paddingHorizontal: spacing.lg, borderRadius: radius, alignItems: 'center' },
-  btnPrimary: { backgroundColor: colors.primary },
-  btnGhost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.borderStrong },
-  btnText: { color: colors.text, fontSize: font.md, fontWeight: '700' },
+  btn: {
+    minHeight: 52,
+    paddingHorizontal: spacing.lg,
+    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  btnPressed: { transform: [{ scale: 0.98 }] },
+  pressOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,0.12)' },
+  btnText: { fontSize: font.md, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
   statValue: { color: colors.text, fontSize: font.xl, fontWeight: '800' },
   statLabel: { color: colors.textDim, fontSize: font.xs, marginTop: 2, letterSpacing: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

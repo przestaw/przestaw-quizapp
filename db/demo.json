@@ -1,0 +1,70 @@
+{
+  "pl": {
+    "title": "Matematyka na co dzień",
+    "challenge": "Wylosuj do {n} pytań z wybranych kursów i zdobywaj XP.",
+    "description": "Podziel zakupy po równo i oblicz cenę po obniżce.",
+    "ranks": ["Odkrywca", "Ekspert"],
+    "topics": [
+      {
+        "id": "pairs",
+        "title": "Liczby parzyste",
+        "term": "liczba parzysta",
+        "aliases": ["liczby parzyste", "parzyste", "parzysta"],
+        "definition": "Liczba całkowita, która dzieli się przez 2 bez reszty.",
+        "example": "Spójrz na ostatnią cyfrę. Jeśli to 0, 2, 4, 6 lub 8, liczba jest parzysta. Z 18 jabłek ułożysz 9 par, a z 19 zostanie jedno jabłko.",
+        "questions": [
+          ["even", "Które liczby są parzyste?", ["12", "17", "20"], ["12", "20"], "Sprawdź ostatnią cyfrę.", "12 to 6 par, a 20 to 10 par. Z 17 sztuk jedna zostaje bez pary."],
+          ["socks", "Ile par można ułożyć z 14 jednakowych skarpet?", ["6", "7", "8"], ["7"], "Na parę potrzeba dwóch skarpet.", "14 podzielone przez 2 daje 7 par."],
+          ["apples", "Którą liczbę jabłek można rozdzielić po równo między dwie osoby bez krojenia?", ["15", "21", "26"], ["26"], "Poszukaj liczby podzielnej przez 2.", "Każda osoba dostanie 13 jabłek. Przy 15 lub 21 jedno jabłko zostanie."]
+        ]
+      },
+      {
+        "id": "discount",
+        "title": "Obniżki cen",
+        "term": "rabat",
+        "aliases": ["rabatu", "rabacie"],
+        "definition": "Kwota lub procent, o który sprzedawca obniża cenę.",
+        "example": "Aby obliczyć 10% ceny, podziel ją przez 10. Przy cenie 80 zł rabat wynosi 8 zł. Odejmij go od ceny: 80 zł − 8 zł = 72 zł. Przy rabacie 50% płacisz połowę ceny.",
+        "questions": [
+          ["ten", "Plecak kosztuje 60 zł. Ile wynosi rabat w wysokości 10%?", ["6 zł", "10 zł", "54 zł"], ["6 zł"], "Pytamy o obniżkę, nie o nową cenę.", "Jedna dziesiąta z 60 zł to 6 zł."],
+          ["price", "Gra kosztowała 90 zł. Ile zapłacisz po rabacie 10%?", ["9 zł", "80 zł", "81 zł"], ["81 zł"], "Najpierw oblicz rabat, potem go odejmij.", "Rabat wynosi 9 zł, więc zapłacisz 90 zł − 9 zł = 81 zł."],
+          ["half", "Które ceny po rabacie 50% wyniosą mniej niż 20 zł?", ["30 zł", "38 zł", "40 zł"], ["30 zł", "38 zł"], "Podziel każdą cenę przez 2.", "Nowe ceny to 15 zł, 19 zł i 20 zł. Tylko dwie pierwsze są niższe niż 20 zł."]
+        ]
+      }
+    ]
+  },
+  "en": {
+    "title": "Everyday maths",
+    "challenge": "Answer up to {n} random questions from your selected courses and earn XP.",
+    "description": "Share groceries equally and work out sale prices.",
+    "ranks": ["Explorer", "Expert"],
+    "topics": [
+      {
+        "id": "pairs",
+        "title": "Even numbers",
+        "term": "even number",
+        "aliases": ["even numbers", "even"],
+        "definition": "A whole number that can be divided by 2 with no remainder.",
+        "example": "Check the last digit. If it is 0, 2, 4, 6 or 8, the number is even. With 18 apples you can make 9 pairs. With 19, one apple is left over.",
+        "questions": [
+          ["even", "Which numbers are even?", ["12", "17", "20"], ["12", "20"], "Check the last digit.", "12 makes 6 pairs and 20 makes 10 pairs. With 17, one is left over."],
+          ["socks", "How many pairs can you make from 14 identical socks?", ["6", "7", "8"], ["7"], "A pair takes two socks.", "14 divided by 2 gives 7 pairs."],
+          ["apples", "How many apples can two people share equally without cutting any?", ["15", "21", "26"], ["26"], "Look for a number divisible by 2.", "Each person gets 13 apples. With 15 or 21, one apple is left over."]
+        ]
+      },
+      {
+        "id": "discount",
+        "title": "Sale prices",
+        "term": "discount",
+        "aliases": ["discounts"],
+        "definition": "An amount or percentage taken off the original price.",
+        "example": "To find 10% of a price, divide it by 10. On an £80 item you save £8. Subtract the saving: £80 − £8 = £72. With a 50% discount you pay half the original price.",
+        "questions": [
+          ["ten", "A backpack costs £60. How much do you save with a 10% discount?", ["£6", "£10", "£54"], ["£6"], "Find the saving, not the new price.", "One tenth of £60 is £6."],
+          ["price", "A game costs £90. How much do you pay after a 10% discount?", ["£9", "£80", "£81"], ["£81"], "Find the saving first, then subtract it.", "You save £9, so you pay £90 − £9 = £81."],
+          ["half", "Which prices fall below £20 after a 50% discount?", ["£30", "£38", "£40"], ["£30", "£38"], "Divide each price by 2.", "The new prices are £15, £19 and £20. Only the first two are below £20."]
+        ]
+      }
+    ]
+  }
+}

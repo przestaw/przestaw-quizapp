@@ -1,15 +1,20 @@
 import { router } from 'expo-router';
 import { ScrollView, Text } from 'react-native';
 import { Button, Panel, SectionBar } from '../components/ui';
-import { CHALLENGE_ID } from '../db/repo';
 import { useT } from '../i18n';
+import { CHALLENGE_ROUTE, getDueCount, REVIEW_ROUTE, useEnrolled, useUserDataVersion } from '../learning';
 import { useSettings } from '../lib/settings';
-import { colors, font, spacing } from '../theme/theme';
+import { useAsync } from '../lib/useAsync';
+import { colors, font, spacing } from '@quiz/theme';
 
 export default function Practice() {
   const t = useT();
-  const { enrolled, challengeSize } = useSettings();
+  const { challengeSize } = useSettings();
+  const enrolled = useEnrolled();
+  const version = useUserDataVersion();
+  const { data: dueCount } = useAsync(getDueCount, [version], { keepPrevious: true });
   const canStart = enrolled.length > 0;
+  const due = dueCount ?? 0;
 
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
@@ -20,14 +25,16 @@ export default function Practice() {
           {canStart ? t('challenge.enrolledCount', { n: enrolled.length }) : t('challenge.none')}
         </Text>
         {canStart ? (
-          <Button label={t('challenge.start')} onPress={() => router.push(`/quiz/${CHALLENGE_ID}`)} />
+          <Button label={t('challenge.start')} onPress={() => router.push(`/quiz/${CHALLENGE_ROUTE}`)} />
         ) : (
-          <Button label={t('home.pickCourse')} variant="ghost" onPress={() => router.push('/courses')} />
+          <Button label={t('home.pickCourse')} variant="tonal" onPress={() => router.push('/courses')} />
         )}
       </Panel>
-      <SectionBar title={t('challenge.soon')} />
-      <Panel>
-        <Text style={{ color: colors.textDim, fontSize: font.sm }}>{t('challenge.soonText')}</Text>
+
+      <SectionBar title={t('challenge.reviewHeader')} />
+      <Panel style={{ gap: spacing.md }}>
+        <Text style={{ color: colors.text, fontSize: font.sm }}>{due > 0 ? t('challenge.reviewDesc', { n: due }) : t('challenge.reviewNone')}</Text>
+        <Button label={t('challenge.reviewStart')} variant="tonal" icon="refresh" disabled={due === 0} onPress={() => router.push(`/quiz/${REVIEW_ROUTE}`)} />
       </Panel>
     </ScrollView>
   );

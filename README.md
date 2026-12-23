@@ -5,7 +5,8 @@ to natywna powłoka RN, więc przycisk Run uruchamia aplikację bezpośrednio (n
 Do działania wymagane są `node` i `npm`; JDK 17+ jako Gradle JDK.
 
 ```bash
-npm install --legacy-peer-deps   # jednorazowo (node_modules)
+npm ci --legacy-peer-deps
+npm run check
 ```
 Bundle JS jest wbudowywany także w debugu (`debuggableVariants = []` w `app/build.gradle`),
 więc Run działa bez Metro. Do szybkiej pracy z hot reload usuń tę linię i uruchom `npm start`.
@@ -13,14 +14,13 @@ więc Run działa bez Metro. Do szybkiej pracy z hot reload usuń tę linię i u
 ## Struktura
 - `app/`, `build.gradle`, `settings.gradle`, `gradle/` — natywny projekt Android (moduł `:app`).
 - `src/app/` — ekrany (expo-router, **prawy drawer**): Start, Kursy, Wyzwania, Teoria, Ustawienia, `quiz/[id]`.
-- `src/` — motyw (czarny, kanciasty), warstwa bazy `src/db` (expo-sqlite), komponenty, postępy (AsyncStorage).
-- `db/schema_content.sql` + `scripts/seed_content_db.py` (`npm run db:seed`) — generuje `assets/db/content.db` (kursy → moduły → pytania, teoria, grafiki w BLOB).
-- `content/test/` — dane testowe (`seed.json`, `theory.json`, grafiki generowane skryptem `scripts/make_test_assets.py`); opis w `doc/MIGRACJA.md`.
-- `content/corrections/` — poprawki treści nakładane przy seedzie; zob. `DB_CONTENT_PLAN.md`.
-- `GAMIFICATION_DESIGN.md` — propozycja poziomów, powtórek i wyzwań.
+- `src/learning/` — sesje nauki, powtórki, egzaminy i statystyki. `src/user/` zapisuje postępy i ustawienia w `user.db`. Nieznana wersja schematu zatrzymuje start bez usuwania danych. Demo nie importuje zapisów AsyncStorage z 0.1.0.
+- `db/demo.json` — neutralne kursy PL i EN. `npm run db:seed` odtwarza wyłącznie demo i jego wersję na schemacie z `db/schema_content.sql` (Python 3.11+ z `sqlite3.serialize`). Do uruchomienia gotowej aplikacji nie trzeba generować bazy.
+- `npm run check` wymaga Node z `node:sqlite` i Pythona 3. Sprawdza m.in. logikę nauki oraz zapytania do bazy testowej i demo.
 
-Repozytorium nie zawiera treści (pytań, teorii, grafik tematycznych): kod pochodzi z przepisanej historii aplikacji,
-a dane to wyłącznie zestaw testowy. Mapowanie i audyt: `doc/MIGRACJA.md`, `doc/AUDYT.md`.
+## Jako submoduł
 
-## Znane braki PoC
-- Brak SRS, trybu egzaminu i słownika pojęć.
+Klient buduje własny projekt Android. W konfiguracji Expo Router wskazuje `quizapp/src/app`.
+W `tsconfig.json` ustawia te same aliasy co demo, ale względem katalogu klienta:
+`@quiz/theme`, `@quiz/contentVersion` i `@quiz/assets/*`. Metro korzysta z zależności klienta,
+bez drugiej kopii Reacta z `quizapp/node_modules`. Dane klienta nie trafiają do tego repozytorium.

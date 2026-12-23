@@ -1,7 +1,12 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "strict": true
+    "strict": true,
+    "paths": {
+      "@quiz/theme": ["./src/theme/theme"],
+      "@quiz/contentVersion": ["./src/db/contentVersion"],
+      "@quiz/assets/*": ["./assets/*"]
+    }
   },
-  "exclude": ["node_modules", "app/build"]
+  "exclude": ["node_modules", "RAW_resources", "legacy_kmp", "app/build", "androidApp"]
 }

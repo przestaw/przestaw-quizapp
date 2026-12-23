@@ -1,7 +1,7 @@
 import { ActivityIndicator, Image, ImageStyle, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useDbImage } from '../db/images';
 import { useT } from '../i18n';
-import { colors, radius } from '../theme/theme';
+import { colors, radius } from '@quiz/theme';
 
 type Props = {
   imageId: number | null | undefined;
@@ -38,7 +38,7 @@ export function DbImage({ imageId, alt, style, maxHeight = 320, fixedSize }: Pro
   return (
     <Image
       source={{ uri: image.uri }}
-      style={[styles.img, box, style]}
+      style={[styles.img, fixedSize != null && { backgroundColor: 'transparent' }, box, style]}
       resizeMode="contain"
       accessible
       accessibilityLabel={alt ?? undefined}

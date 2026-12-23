@@ -1,15 +1,23 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import { darkenForWhiteText, mix, withAlpha } from '../theme/color';
+import { clearSettings, getAllSettings, initUserDb, saveSettings } from '../user/repo';
+
+// Ustawienia aplikacji. Trwały zapis: tabela `settings` w user.db (USER_DB_CONTRACT.md §9). Odczyt synchroniczny z pamięci.
 
 export type Lang = 'pl' | 'en';
 
+/** Dostępne języki interfejsu. */
 export const LANGS: { id: Lang; label: string }[] = [
   { id: 'pl', label: 'Polski' },
   { id: 'en', label: 'English' },
 ];
 
+/** Dozwolone liczby pytań w lekcji. */
 export const LESSON_SIZES = [15, 30, 45, 60] as const;
+/** Dozwolone liczby pytań w wyzwaniu i powtórce. */
 export const CHALLENGE_SIZES = [5, 10, 15, 20, 30] as const;
+/** Cel dzienny: liczba RÓŻNYCH rodzajów ćwiczeń (lekcja, wyzwanie, powtórka) do wykonania danego dnia. */
+export const DAILY_GOALS = [1, 2, 3] as const;
 
 /** Predefiniowane kolory belek sekcji (tło + linia akcentu). */
 export const ACCENTS = [
@@ -29,20 +37,26 @@ export type Settings = {
   challengeSize: number;
   accent: AccentId;
   instantAnswer: boolean; // jednokrotny wybór: dotknięcie odpowiedzi od razu ją sprawdza (bez przycisku)
-  enrolled: string[]; // id kursów, z których losowane jest wyzwanie
+  soundEffects: boolean; // efekty aplikacji; odsłuch teorii jest osobną funkcją
+  dailyGoal: number; // 1..3
+  avatar: string; // id z content.db (`avatars`); '' = pierwszy dostępny
 };
 
-const KEY = 'settings.v1';
-const defaults: Settings = { lang: 'pl', lessonSize: 15, challengeSize: 10, accent: 'steel', instantAnswer: false, enrolled: [] };
+const defaults: Settings = { lang: 'pl', lessonSize: 15, challengeSize: 10, accent: 'steel', instantAnswer: false, soundEffects: true, dailyGoal: 1, avatar: '' };
 
-function sanitize(raw: Partial<Settings>): Settings {
+const pickNumber = (raw: unknown, allowed: readonly number[], fallback: number) => (allowed.includes(Number(raw)) ? Number(raw) : fallback);
+
+/** Wartości z bazy są tekstem; nieznane lub błędne wracają do domyślnych. */
+function sanitize(raw: Record<string, unknown>): Settings {
   return {
     lang: LANGS.some((l) => l.id === raw.lang) ? (raw.lang as Lang) : defaults.lang,
-    lessonSize: (LESSON_SIZES as readonly number[]).includes(raw.lessonSize as number) ? (raw.lessonSize as number) : defaults.lessonSize,
-    challengeSize: (CHALLENGE_SIZES as readonly number[]).includes(raw.challengeSize as number) ? (raw.challengeSize as number) : defaults.challengeSize,
+    lessonSize: pickNumber(raw.lessonSize, LESSON_SIZES, defaults.lessonSize),
+    challengeSize: pickNumber(raw.challengeSize, CHALLENGE_SIZES, defaults.challengeSize),
     accent: ACCENTS.some((a) => a.id === raw.accent) ? (raw.accent as AccentId) : defaults.accent,
-    instantAnswer: raw.instantAnswer === true,
-    enrolled: Array.isArray(raw.enrolled) ? raw.enrolled.filter((x) => typeof x === 'string') : [],
+    instantAnswer: raw.instantAnswer === true || raw.instantAnswer === 'true',
+    soundEffects: raw.soundEffects === false || raw.soundEffects === 'false' ? false : defaults.soundEffects,
+    dailyGoal: pickNumber(raw.dailyGoal, DAILY_GOALS, defaults.dailyGoal),
+    avatar: typeof raw.avatar === 'string' ? raw.avatar : defaults.avatar,
   };
 }
 
@@ -50,29 +64,35 @@ let state: Settings = defaults;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-/** Rozwiązuje się po wczytaniu zapisanych ustawień (używane przed pierwszym renderem ekranów). */
-export const settingsReady: Promise<void> = AsyncStorage.getItem(KEY)
+/** Rozwiązuje się po wczytaniu ustawień z user.db (ekrany startują dopiero po tym). */
+export const settingsReady: Promise<void> = initUserDb()
+  .then(getAllSettings)
   .then((raw) => {
-    if (raw) state = sanitize(JSON.parse(raw));
+    state = sanitize(raw);
     emit();
-  })
-  .catch(() => {});
+  });
 
+/** Zmienia ustawienia (po walidacji), zapisuje zmienione klucze w user.db i powiadamia subskrybentów. */
 export function updateSettings(patch: Partial<Settings>) {
   state = sanitize({ ...state, ...patch });
-  AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
+  const serialized = Object.fromEntries(Object.keys(patch).map((k) => [k, String(state[k as keyof Settings])]));
+  saveSettings(serialized).catch((e) => console.warn('settings: zapis nie powiódł się', e));
   emit();
 }
 
-export function toggleEnrolled(courseId: string) {
-  const has = state.enrolled.includes(courseId);
-  updateSettings({ enrolled: has ? state.enrolled.filter((c) => c !== courseId) : [...state.enrolled, courseId] });
+/** Przywraca ustawienia domyślne (postępy i zapisane kursy zostają). */
+export function resetSettings() {
+  state = defaults;
+  clearSettings().catch((e) => console.warn('settings: czyszczenie nie powiodło się', e));
+  emit();
 }
 
+/** Bieżące ustawienia (synchronicznie, poza Reactem). */
 export function getSettings(): Settings {
   return state;
 }
 
+/** Hook: bieżące ustawienia, odświeżany po każdej zmianie. */
 export function useSettings(): Settings {
   return useSyncExternalStore(
     (cb) => {
@@ -83,7 +103,20 @@ export function useSettings(): Settings {
   );
 }
 
-export function useAccent() {
+/** Wszystkie kolory akcentu pochodzą z `line`; jedyne źródło dla przycisków, belek i zaznaczeń. */
+export function accentTokens(a: (typeof ACCENTS)[number]) {
+  return {
+    ...a,
+    fill: darkenForWhiteText(a.line), // tło przycisku głównego (biały tekst o kontraście >= 4.5)
+    tint: withAlpha(a.line, 0.16), // tło przycisku tonalnego
+    section: withAlpha(a.line, 0.22), // tło belki sekcji (na powierzchni ekranu)
+    light: mix(a.line, '#FFFFFF', 0.35), // tekst na tle tonalnym
+  };
+}
+export type AccentTokens = ReturnType<typeof accentTokens>;
+
+/** Hook: kolory wybranego akcentu (nieznany id → pierwszy akcent). */
+export function useAccent(): AccentTokens {
   const { accent } = useSettings();
-  return ACCENTS.find((a) => a.id === accent) ?? ACCENTS[0];
+  return accentTokens(ACCENTS.find((a) => a.id === accent) ?? ACCENTS[0]);
 }

@@ -19,7 +19,7 @@ CREATE TABLE images (
   bytes      INTEGER NOT NULL,
   data       BLOB NOT NULL,
   alt_text   TEXT,                        -- domyślny opis (można nadpisać przy użyciu)
-  source     TEXT,                        -- plik/skrypt źródłowy, np. 'test:x.png'
+  source     TEXT,                        -- plik lub skrypt źródłowy
   rights     TEXT                         -- status praw, np. 'own' | 'generated'
 );
 
@@ -27,7 +27,7 @@ CREATE TABLE courses (
   id            TEXT PRIMARY KEY,
   slug          TEXT NOT NULL UNIQUE,
   lang          TEXT NOT NULL,            -- 'en' | 'pl'
-  source_bank   TEXT NOT NULL,            -- identyfikator banku źródłowego, np. 'test'
+  source_bank   TEXT NOT NULL,            -- identyfikator banku pytań
   title         TEXT NOT NULL,
   description   TEXT,
   tagline       TEXT,
@@ -35,7 +35,11 @@ CREATE TABLE courses (
   kind          TEXT NOT NULL DEFAULT 'quiz' CHECK (kind IN ('quiz', 'interactive', 'lesson')),
   icon_image_id INTEGER REFERENCES images(id),
   hero_image_id INTEGER REFERENCES images(id),
-  sort_order    INTEGER NOT NULL DEFAULT 0
+  sort_order    INTEGER NOT NULL DEFAULT 0,
+  -- egzamin próbny kursu; NULL = kurs bez egzaminu
+  exam_questions    INTEGER,
+  exam_minutes      INTEGER,
+  exam_pass_percent INTEGER
 );
 
 CREATE TABLE modules (
@@ -50,8 +54,7 @@ CREATE TABLE modules (
 );
 
 CREATE TABLE questions (
-  id               TEXT PRIMARY KEY,
-  module_id        TEXT NOT NULL REFERENCES modules(id) ON DELETE CASCADE,
+  id               TEXT PRIMARY KEY,                -- stabilny identyfikator postępów w user.db
   text             TEXT NOT NULL,
   type             TEXT NOT NULL DEFAULT 'single' CHECK (type IN ('single', 'multi')),
   difficulty       TEXT NOT NULL DEFAULT 'medium',
@@ -67,20 +70,38 @@ CREATE TABLE questions (
   image_id         INTEGER REFERENCES images(id), -- grafika w treści pytania
   image_alt_text   TEXT,
   -- walidacja i obieg poprawek (patrz DB_CONTENT_PLAN.md)
+  -- Status należy do PYTANIA, nie do modułu: pytanie w kilku modułach ma jeden status i jeden stan nauki.
   status           TEXT NOT NULL DEFAULT 'imported'
-                   CHECK (status IN ('imported', 'needs_review', 'in_correction', 'validated', 'published', 'blocked')),
-  key_status       TEXT,                         -- np. 'confirmed'
-  source_ref       TEXT,                         -- identyfikator w banku źródłowym, np. 'test:q1'
+                   CHECK (status IN ('imported', 'needs_review', 'in_correction', 'validated', 'published', 'blocked', 'retired')),
+  key_status       TEXT,
+  source_ref       TEXT,                         -- identyfikator w banku źródłowym
   explanation_sources TEXT NOT NULL DEFAULT '[]',-- JSON: [{url, lokalizator, data_sprawdzenia}]
   revision         INTEGER NOT NULL DEFAULT 1,
   updated_at       TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Układ osobno od treści: pytanie może należeć do wielu modułów (M:N). Przeniesienie pytania między modułami
+-- nie zmienia jego statusu ani stanu nauki użytkownika.
+CREATE TABLE module_questions (
+  module_id   TEXT NOT NULL REFERENCES modules(id) ON DELETE CASCADE,
+  question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+  position    INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (module_id, question_id)
+);
+
+-- Scalenie duplikatów: stary identyfikator wskazuje na nowy; user.db przepisuje stan nauki wg aliasów.
+CREATE TABLE question_aliases (
+  old_id     TEXT PRIMARY KEY,
+  new_id     TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+  reason     TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE answer_options (
   id             TEXT PRIMARY KEY,
   question_id    TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
   text           TEXT,                           -- może być NULL, gdy odpowiedź to sama grafika
-  image_id       INTEGER REFERENCES images(id),  -- grafika odpowiedzi
+  image_id       INTEGER REFERENCES images(id),  -- grafika odpowiedzi (nowość względem oryginału)
   image_alt_text TEXT,
   is_correct     INTEGER NOT NULL DEFAULT 0,
   sort_order     INTEGER NOT NULL DEFAULT 0,
@@ -102,7 +123,7 @@ CREATE TABLE explanation_images (
 CREATE TABLE review_issues (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   question_id  TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
-  category     TEXT NOT NULL,                    -- np. 'missing_explanation'
+  category     TEXT NOT NULL,                    -- np. 'klucz_niezweryfikowany', 'weryfikacja_wizualna'
   detail       TEXT,
   status       TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved', 'wontfix')),
   created_at   TEXT NOT NULL DEFAULT (datetime('now')),
@@ -121,7 +142,8 @@ CREATE TABLE question_revisions (
 );
 
 CREATE INDEX idx_modules_course        ON modules(course_id, sort_order);
-CREATE INDEX idx_questions_module      ON questions(module_id, sort_order);
+CREATE INDEX idx_module_questions_mod  ON module_questions(module_id, position);
+CREATE INDEX idx_module_questions_q    ON module_questions(question_id);
 CREATE INDEX idx_questions_status      ON questions(status);
 CREATE INDEX idx_options_question      ON answer_options(question_id, sort_order);
 CREATE INDEX idx_expl_images_question  ON explanation_images(question_id, sort_order);
@@ -136,7 +158,9 @@ CREATE TABLE theory_chapters (
   title         TEXT NOT NULL,
   description   TEXT,
   icon_image_id INTEGER REFERENCES images(id),
-  position      INTEGER NOT NULL DEFAULT 0
+  position      INTEGER NOT NULL DEFAULT 0,
+  -- opcje układu listy i kart rozdziału, JSON: {itemLabel, listLabel, listThumbs, intro, cardSection, justify} (src/db/types.ts)
+  options       TEXT NOT NULL DEFAULT '{}'
 );
 
 CREATE TABLE theory_figures (
@@ -145,12 +169,97 @@ CREATE TABLE theory_figures (
   title       TEXT NOT NULL,
   caption     TEXT,
   alt_text    TEXT,
-  rule_ref    TEXT,                            -- odwołanie do przepisu, np. 'Reguła 1'
-  image_id    INTEGER NOT NULL REFERENCES images(id),
+  rule_ref    TEXT,
+  subtitle    TEXT,                            -- podtytuł karty (np. nazwa obcojęzyczna)
+  tag         TEXT,                            -- JSON {label, tone: success|gold|neutral}: znacznik karty
+  body        TEXT NOT NULL DEFAULT '[]',      -- karta: lista bloków JSON (CardBlock w src/db/types.ts)
+  image_id    INTEGER REFERENCES images(id),   -- NULL = karta bez ilustracji
   source      TEXT,                            -- plik/skrypt, z którego pochodzi grafika
   status      TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published', 'retired')),
   position    INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX idx_theory_chapters_parent ON theory_chapters(parent_id, position);
+
+-- Dodatkowe ilustracje karty
+CREATE TABLE theory_figure_images (
+  figure_id TEXT NOT NULL REFERENCES theory_figures(id) ON DELETE CASCADE,
+  image_id  INTEGER NOT NULL REFERENCES images(id),
+  caption   TEXT,
+  position  INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (figure_id, position)
+);
 CREATE INDEX idx_theory_figures_chapter ON theory_figures(chapter_id, position);
+
+-- POWIĄZANIA pytanie ↔ karta teorii: „Zobacz w teorii”.
+CREATE TABLE question_theory_links (
+  question_id TEXT NOT NULL REFERENCES questions(id),
+  target_type TEXT NOT NULL CHECK (target_type IN ('figure')),
+  target_id   TEXT NOT NULL,
+  source      TEXT,
+  PRIMARY KEY (question_id, target_type, target_id)
+);
+CREATE INDEX idx_question_theory_links_target ON question_theory_links(target_type, target_id);
+
+-- AWATARY: postacie do wyboru w profilu (wybór zapisany w user.db -> settings.avatar)
+CREATE TABLE avatars (
+  id        TEXT PRIMARY KEY,
+  name      TEXT NOT NULL,
+  image_id  INTEGER NOT NULL REFERENCES images(id),
+  alt_text  TEXT,
+  position  INTEGER NOT NULL DEFAULT 0,
+  status    TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'retired'))
+);
+
+-- MASKOTKA: (postać, poza aplikacji) -> grafika w tabeli images (ta sama grafika może obsługiwać kilka póz)
+CREATE TABLE mascot_images (
+  avatar_id TEXT NOT NULL REFERENCES avatars(id),   -- postać (awatar); każda ma własny zestaw póz
+  pose      TEXT NOT NULL,                      -- klucz pozy używany w kodzie (MascotPose)
+  image_id  INTEGER NOT NULL REFERENCES images(id),
+  situation TEXT,                              -- gdzie i kiedy poza jest używana
+  alt_text  TEXT,
+  status    TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'offstyle', 'retired')),
+  PRIMARY KEY (avatar_id, pose)
+);
+
+-- SYTUACJE maskotki: klucz sytuacji używany w kodzie -> poza (mascot_images.pose); kod nie zna nazw póz
+CREATE TABLE mascot_situations (
+  situation TEXT PRIMARY KEY,
+  pose      TEXT NOT NULL
+);
+
+-- DŹWIĘKI treści (np. odsłuch na kartach Teorii); widżet wskazuje soundId w params
+CREATE TABLE sounds (
+  id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  name   TEXT NOT NULL UNIQUE,
+  mime   TEXT NOT NULL,
+  bytes  INTEGER NOT NULL,
+  data   BLOB NOT NULL,
+  source TEXT
+);
+
+-- TEKSTY interfejsu zależne od tematu treści: nadpisują neutralne teksty domyślne z src/i18n
+CREATE TABLE ui_texts (
+  lang  TEXT NOT NULL,
+  key   TEXT NOT NULL,
+  value TEXT NOT NULL,
+  PRIMARY KEY (lang, key)
+);
+
+-- RANGI: próg poziomu (nazwy w ui_texts: rank.<id>); brak wierszy = aplikacja bez rang
+CREATE TABLE ranks (
+  id        TEXT PRIMARY KEY,
+  min_level INTEGER NOT NULL
+);
+
+-- SŁOWNIK terminów. Klucz (id, lang): to samo pojęcie może mieć definicję w wielu językach.
+CREATE TABLE glossary_terms (
+  id         TEXT NOT NULL,
+  lang       TEXT NOT NULL,
+  term       TEXT NOT NULL,                      -- fraza do wyszukania w tekście (bez rozróżniania wielkości liter)
+  aliases    TEXT NOT NULL DEFAULT '[]',         -- JSON; dziś puste
+  definition TEXT NOT NULL,
+  category   TEXT,
+  PRIMARY KEY (id, lang)
+);
+CREATE INDEX idx_glossary_lang ON glossary_terms(lang);

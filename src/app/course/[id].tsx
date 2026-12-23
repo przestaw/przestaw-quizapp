@@ -1,26 +1,23 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, SectionBar } from '../../components/ui';
-import { CHALLENGE_ID, getCourse, getModules, getQuestionIdsByModule } from '../../db/repo';
-import { useT } from '../../i18n';
-import { useProgress } from '../../lib/progress';
-import { toggleEnrolled, useSettings } from '../../lib/settings';
+import { DbImage } from '../../components/DbImage';
+import { Badge, Button, SectionBar } from '../../components/ui';
+import { Key, useT } from '../../i18n';
+import { CHALLENGE_ROUTE, EXAM_ROUTE, getCourseView, setEnrolled, useUserDataVersion } from '../../learning';
+import { useAccent } from '../../lib/settings';
 import { useAsync } from '../../lib/useAsync';
-import { colors, font, radius, spacing } from '../../theme/theme';
+import { colors, font, radius, spacing } from '@quiz/theme';
 
 export default function CourseModules() {
   const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const p = useProgress();
-  const { enrolled } = useSettings();
-  const isEnrolled = enrolled.includes(id);
-  const { data, error } = useAsync(async () => {
-    const [course, modules, ids] = await Promise.all([getCourse(id), getModules(id), getQuestionIdsByModule(id)]);
-    return { course, modules, ids };
-  }, [id]);
+  const accent = useAccent();
+  const version = useUserDataVersion();
+  const { data, error } = useAsync(() => getCourseView(id), [id, version], { keepPrevious: true });
 
   if (error) return <Text style={styles.err}>{error}</Text>;
-  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={colors.primary} />;
+  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.line} />;
 
   return (
     <FlatList
@@ -29,37 +26,49 @@ export default function CourseModules() {
         <View style={{ gap: spacing.sm }}>
           <SectionBar title={data.course?.title ?? ''} />
           <Button
-            label={isEnrolled ? `✓ ${t('courses.enrolled')} — ${t('courses.unenroll')}` : t('courses.enroll')}
-            variant={isEnrolled ? 'ghost' : 'primary'}
-            onPress={() => toggleEnrolled(id)}
+            label={data.enrolled ? `✓ ${t('courses.enrolled')} — ${t('courses.unenroll')}` : t('courses.enroll')}
+            variant={data.enrolled ? 'tonal' : 'primary'}
+            icon={data.enrolled ? 'checkmark-circle' : 'add-circle'}
+            onPress={() => setEnrolled(id, !data.enrolled)}
           />
-          <Button label={t('courses.random')} variant="ghost" onPress={() => router.push(`/quiz/${CHALLENGE_ID}:${id}`)} />
+          <Button label={t('courses.random')} variant="tonal" icon="shuffle" onPress={() => router.push(`/quiz/${CHALLENGE_ROUTE}:${id}`)} />
+          {data.course?.exam && <Button label={t('courses.exam')} variant="tonal" icon="school" onPress={() => router.push(`/quiz/${EXAM_ROUTE}:${id}`)} />}
+          {data.dueCount > 0 && <Text style={styles.due}>{t('courses.due', { n: data.dueCount })}</Text>}
           <View style={{ height: spacing.sm }} />
         </View>
       }
       data={data.modules}
-      keyExtractor={(m) => m.id}
+      keyExtractor={(m) => m.module.id}
       ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
-      renderItem={({ item }) => {
-        const qids = data.ids[item.id] ?? [];
-        const good = qids.filter((q) => p.answered[q]).length;
-        const disabled = item.questionCount === 0;
+      renderItem={({ item: { module, counts, bestPercent, badge } }) => {
+        const disabled = counts.total === 0;
         return (
           <Pressable
             disabled={disabled}
             style={({ pressed }) => [styles.card, disabled && { opacity: 0.5 }, pressed && { opacity: 0.8 }]}
-            onPress={() => router.push(`/quiz/${item.id}`)}
+            onPress={() => router.push(`/quiz/${module.id}`)}
           >
-            <Text style={styles.title}>{item.title}</Text>
+            <DbImage imageId={module.imageId} fixedSize={48} />
+            <View style={{ flex: 1 }}>
+            <Text style={styles.title}>{module.title}</Text>
             <Text style={styles.meta}>
-              {disabled ? t('courses.soon') : t('courses.progress', { good, total: item.questionCount })}
-              {item.kind !== 'quiz' ? ` · ${item.kind}` : ''}
+              {disabled ? t('courses.soon') : t('courses.progress', { good: counts.mastered, total: counts.total })}
+              {counts.due > 0 ? ` · ${t('courses.due', { n: counts.due })}` : ''}
+              {module.kind !== 'quiz' ? ` · ${module.kind}` : ''}
             </Text>
-            {!disabled && (
-              <View style={styles.track}>
-                <View style={[styles.fill, { width: `${(good / item.questionCount) * 100}%` }]} />
+            {badge && (
+              <View style={styles.badgeRow}>
+                <Badge label={t(`badge.${badge}` as Key)} tone={BADGE_TONE[badge]} />
+                <Text style={styles.meta}>{t('courses.best', { n: bestPercent ?? 0 })}</Text>
               </View>
             )}
+            {!disabled && (
+              <View style={styles.track}>
+                <View style={[styles.fill, { width: `${(counts.mastered / counts.total) * 100}%` }]} />
+              </View>
+            )}
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.textDim} />
           </Pressable>
         );
       }}
@@ -67,10 +76,14 @@ export default function CourseModules() {
   );
 }
 
+const BADGE_TONE = { exam_ready: 'success', almost: 'gold', in_progress: 'neutral' } as const;
+
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: radius, padding: spacing.md },
+  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 6 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: radius, padding: spacing.md },
   title: { color: colors.text, fontSize: font.md, fontWeight: '700' },
   meta: { color: colors.textDim, fontSize: font.xs, marginTop: 4 },
+  due: { color: colors.gold, fontSize: font.xs },
   track: { height: 4, backgroundColor: colors.border, marginTop: spacing.sm },
   fill: { height: 4, backgroundColor: colors.success },
   err: { color: colors.errorBorder, padding: spacing.lg },

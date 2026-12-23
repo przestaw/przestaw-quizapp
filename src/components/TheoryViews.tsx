@@ -1,0 +1,192 @@
+// Widok karty Teorii (jeden układ dla wszystkich kart; różnice wynikają z danych: bloki body i opcje rozdziału)
+// + stopka pagera. Używane przez ekrany card/[id] i related/[questionId].
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { stopSound } from '../audio/sounds';
+import type { CardBlock, CardStep, ChapterOptions, TheoryFigure } from '../db/types';
+import { useT } from '../i18n';
+import { useAccent } from '../lib/settings';
+import { colors, font, radius, spacing } from '@quiz/theme';
+import { DbImage } from './DbImage';
+import { TheoryWidget } from './TheoryWidgets';
+import { Badge, Button, Panel } from './ui';
+
+/** Stopka Poprzedni | Następny nad listą `count` pozycji. */
+export function PagerFooter({ index, count, onGo }: { index: number; count: number; onGo: (i: number) => void }) {
+  const t = useT();
+  return (
+    <View style={styles.footer}>
+      <View style={{ flex: 1 }}>
+        <Button label={t('pager.prev')} variant="tonal" icon="chevron-back" disabled={index === 0} onPress={() => onGo(index - 1)} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Button label={t('pager.next')} icon="chevron-forward" disabled={index === count - 1} onPress={() => onGo(index + 1)} />
+      </View>
+    </View>
+  );
+}
+
+/** Numerowane kroki: podpis, pod nim ilustracja kroku (jeśli jest). */
+function Steps({ steps, color, maxHeight, gap }: { steps: CardStep[]; color: string; maxHeight?: number; gap: number }) {
+  return (
+    <View style={{ gap }}>
+      {steps.map((s, i) => (
+        <View key={i} style={{ gap: spacing.xs }}>
+          <View style={styles.step}>
+            <Text style={[styles.stepNo, { color }]}>{i + 1}.</Text>
+            <Text style={[styles.text, { flex: 1 }]}>{s.text}</Text>
+          </View>
+          {s.imageId != null && <DbImage imageId={s.imageId} alt={s.text} maxHeight={maxHeight} style={{ backgroundColor: 'transparent' }} />}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Karta Teorii: nagłówek (tytuł, podtytuł, znacznik, linia działu), ilustracja główna, bloki treści, zoom ilustracji.
+ * Odsłuch dźwięku kończy się przy zmianie karty i wyjściu z ekranu.
+ * @param section tytuł działu/podrozdziału (linia pod tytułem, gdy `options.cardSection` nie jest wyłączone)
+ * @param options opcje układu rozdziału z bazy
+ */
+export function CardView({ figure: f, section, options = {} }: { figure: TheoryFigure; section: string; options?: ChapterOptions }) {
+  const t = useT();
+  const accent = useAccent();
+  const insets = useSafeAreaInsets();
+  const [zoom, setZoom] = useState<number | null>(null);
+
+  useEffect(() => () => stopSound(), [f.id]);
+
+  // Karta z obrazami lub widżetem w treści (np. „Za dnia” / „Nocą”) nie powtarza obrazu-miniatury nad tekstem.
+  const inlineImages = f.body.some((b) => b.imageId != null || b.widget);
+  const showHero = f.imageId != null && !inlineImages;
+  const textStyle = [styles.text, options.justify !== false && styles.justify];
+
+  const image = (imageId: number, caption: string | null | undefined, maxHeight?: number) => (
+    <View style={{ gap: 4 }}>
+      <Pressable onPress={() => setZoom(imageId)} accessibilityLabel={t('theory.zoom')}>
+        <DbImage imageId={imageId} alt={caption ?? f.title} maxHeight={maxHeight} style={{ backgroundColor: 'transparent', alignSelf: 'center' }} />
+      </Pressable>
+      {caption ? <Text style={[styles.meta, { textAlign: 'center' }]}>{caption}</Text> : null}
+    </View>
+  );
+  const block = (b: CardBlock, key: number, nested = false) => (
+    <View key={key} style={{ gap: 4, marginTop: b.heading ? spacing.sm : 0 }}>
+      {b.placeholder ? (
+        <Panel style={styles.placeholder}>
+          <Text style={styles.meta}>{b.placeholder}</Text>
+        </Panel>
+      ) : null}
+      {b.heading ? <Text style={[styles.label, { color: accent.line }]}>{b.heading.toUpperCase()}</Text> : null}
+      {b.text ? <Text style={b.muted ? styles.meta : textStyle}>{b.text}</Text> : null}
+      {b.imageId != null ? image(b.imageId, b.caption, b.maxHeight) : null}
+      {b.steps?.length ? <Steps steps={b.steps} color={accent.line} maxHeight={b.maxHeight} gap={nested ? spacing.sm : spacing.md} /> : null}
+      {b.bullets?.length ? (
+        <View style={{ gap: spacing.md }}>
+          {b.bullets.map((m, i) => (
+            <Text key={i} style={styles.text}>
+              • {m}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {b.gallery?.length ? <View style={{ gap: spacing.md }}>{b.gallery.map((g) => <View key={g.imageId}>{image(g.imageId, g.caption, b.maxHeight)}</View>)}</View> : null}
+      {b.widget ? <TheoryWidget kind={b.widget} params={b.params} /> : null}
+      {b.panel ? (
+        <Panel style={{ gap: spacing.sm }}>
+          {b.panel.title ? (
+            <View style={{ gap: 2 }}>
+              <Text style={styles.panelTitle}>{b.panel.title}</Text>
+              {b.panel.subtitle ? <Text style={styles.meta}>{b.panel.subtitle}</Text> : null}
+            </View>
+          ) : null}
+          {b.panel.blocks.map((inner, i) => block(inner, i, true))}
+        </Panel>
+      ) : null}
+    </View>
+  );
+  // Kolejne obrazy oznaczone `grid` układamy po dwa w rzędzie (jak przykłady sygnałów w podglądzie HTML).
+  const rows: (CardBlock | CardBlock[])[] = [];
+  for (const b of f.body) {
+    const last = rows[rows.length - 1];
+    if (b.grid && b.imageId != null) {
+      if (Array.isArray(last) && last.length < 2) last.push(b);
+      else rows.push([b]);
+    } else rows.push(b);
+  }
+  const content = rows.map((r, i) =>
+    Array.isArray(r) ? (
+      <View key={i} style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
+        {r.map((b, j) => (
+          <View key={j} style={{ flex: 1 }}>
+            {image(b.imageId as number, b.caption, 360)}
+          </View>
+        ))}
+        {r.length === 1 && <View style={{ flex: 1 }} />}
+      </View>
+    ) : (
+      block(r, i)
+    ),
+  );
+  const extras = f.extraImages.map((e) => <View key={e.imageId}>{image(e.imageId, e.caption, 260)}</View>);
+
+  return (
+    <>
+      <ScrollView key={f.id} contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
+        <View style={{ gap: 4 }}>
+          <Text style={styles.title}>{f.title}</Text>
+          {f.subtitle ? <Text style={styles.meta}>{f.subtitle}</Text> : null}
+          {f.tag ? <Badge label={f.tag.label} tone={f.tag.tone} style={styles.tag} /> : null}
+          {options.cardSection !== false && (
+            <Text style={[styles.meta, { color: accent.line }]}>
+              {section}
+              {f.ruleRef ? ` · ${f.ruleRef}` : ''}
+            </Text>
+          )}
+        </View>
+        {showHero && (
+          <Pressable onPress={() => setZoom(f.imageId)} accessibilityLabel={t('theory.zoom')}>
+            <DbImage imageId={f.imageId} alt={f.alt} style={{ backgroundColor: 'transparent', alignSelf: 'center' }} />
+          </Pressable>
+        )}
+        {showHero && f.alt && <Text style={styles.meta}>{f.alt}</Text>}
+        {content.slice(0, 1)}
+        {extras}
+        {content.slice(1)}
+        {f.body.length === 0 && <Text style={styles.meta}>{t('theory.noText')}</Text>}
+      </ScrollView>
+
+      <Modal visible={zoom != null} animationType="fade" onRequestClose={() => setZoom(null)}>
+        <View style={{ flex: 1, backgroundColor: colors.bg }}>
+          <View style={[styles.modalHead, { paddingTop: insets.top + spacing.md }]}>
+            <Text style={[styles.text, { flex: 1, fontWeight: '700' }]} numberOfLines={2}>
+              {f.title}
+            </Text>
+            <Pressable onPress={() => setZoom(null)} hitSlop={12} accessibilityLabel={t('theory.close')}>
+              <Text style={{ color: colors.text, fontSize: 26 }}>✕</Text>
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={{ padding: spacing.sm }}>
+            <DbImage imageId={zoom} alt={f.alt} maxHeight={100000} />
+          </ScrollView>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { color: colors.text, fontSize: font.lg, fontWeight: '800' },
+  meta: { color: colors.textDim, fontSize: font.xs, lineHeight: 17 },
+  text: { color: colors.text, fontSize: font.sm, lineHeight: 21 },
+  justify: { textAlign: 'justify' },
+  label: { fontSize: font.xs, fontWeight: '800', letterSpacing: 1.2 },
+  tag: { alignSelf: 'flex-start', marginTop: 4 },
+  step: { flexDirection: 'row', gap: spacing.sm },
+  stepNo: { fontSize: font.sm, fontWeight: '800', width: 22 },
+  panelTitle: { color: colors.text, fontSize: font.md, fontWeight: '700' },
+  placeholder: { alignItems: 'center', paddingVertical: spacing.xl },
+  footer: { flexDirection: 'row', gap: spacing.sm, padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg },
+  modalHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border, borderRadius: radius },
+});

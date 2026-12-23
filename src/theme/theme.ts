@@ -8,8 +8,6 @@ export const colors = {
   textDim: '#9A9AA8',
   steel: '#1C3A4B',
   steelLight: '#4F8FB0',
-  primary: '#7950F2',
-  primaryDark: '#432798',
   success: '#2B8A3E',
   successSoft: '#0F2A17',
   successBorder: '#69DB7C',

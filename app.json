@@ -2,7 +2,7 @@
   "expo": {
     "name": "Przestaw QuizApp",
     "slug": "przestaw-quizapp",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "przestawquizapp",
@@ -10,6 +10,7 @@
     "backgroundColor": "#0B0B0F",
     "android": {
       "package": "przestaw.learn.base",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#0B0B0F",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -22,7 +23,9 @@
       ["expo-router", { "root": "src/app" }],
       "expo-status-bar",
       "expo-sqlite",
-      "expo-asset"
+      "expo-asset",
+      ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false,
+        "enableBackgroundRecording": false, "enableBackgroundPlayback": false }]
     ]
   }
 }

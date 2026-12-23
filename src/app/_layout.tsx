@@ -5,9 +5,11 @@ import { StatusBar } from 'expo-status-bar';
 import { Pressable, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ContentGate } from '../components/ContentGate';
+import { AudioEffects } from '../audio/AudioEffects';
 import { Key, useT } from '../i18n';
+import { guardedLeave } from '../lib/leaveGuard';
 import { useAccent } from '../lib/settings';
-import { colors, font, spacing } from '../theme/theme';
+import { colors, font, spacing } from '@quiz/theme';
 
 const items: { name: string; label: Key; icon: keyof typeof Ionicons.glyphMap }[] = [
   { name: 'index', label: 'nav.start', icon: 'home-outline' },
@@ -22,6 +24,7 @@ export default function Layout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar style="light" />
       <ContentGate>
+        <AudioEffects />
         <AppDrawer />
       </ContentGate>
     </GestureHandlerRootView>
@@ -34,6 +37,7 @@ function AppDrawer() {
 
   return (
     <Drawer
+      backBehavior="history"
       screenOptions={({ navigation }) => ({
         drawerPosition: 'right',
         drawerType: 'front',
@@ -45,7 +49,7 @@ function AppDrawer() {
         headerTitleStyle: { fontSize: font.md, fontWeight: '800', letterSpacing: 1 },
         headerLeft: () => null,
         headerRight: () => (
-          <Pressable onPress={() => navigation.toggleDrawer()} hitSlop={12} style={{ paddingHorizontal: spacing.lg }}>
+          <Pressable onPress={() => guardedLeave(() => navigation.toggleDrawer())} hitSlop={12} style={{ paddingHorizontal: spacing.lg }}>
             <Ionicons name="menu" size={28} color={colors.text} />
           </Pressable>
         ),
@@ -82,13 +86,49 @@ function AppDrawer() {
         }}
       />
       <Drawer.Screen
+        name="section/[id]"
+        options={{
+          drawerItemStyle: { display: 'none' },
+          headerTitle: t('nav.theory').toUpperCase(),
+          headerLeft: () => (
+            <Pressable onPress={() => router.replace('/theory')} hitSlop={12} style={{ paddingHorizontal: spacing.lg }}>
+              <Text style={{ color: colors.text, fontSize: 26 }}>‹</Text>
+            </Pressable>
+          ),
+        }}
+      />
+      <Drawer.Screen
+        name="card/[id]"
+        options={{
+          drawerItemStyle: { display: 'none' },
+          headerTitle: t('nav.theory').toUpperCase(),
+          headerLeft: () => (
+            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/theory'))} hitSlop={12} style={{ paddingHorizontal: spacing.lg }}>
+              <Text style={{ color: colors.text, fontSize: 26 }}>‹</Text>
+            </Pressable>
+          ),
+        }}
+      />
+      <Drawer.Screen
+        name="related/[questionId]"
+        options={{
+          drawerItemStyle: { display: 'none' },
+          headerTitle: t('nav.theory').toUpperCase(),
+          headerLeft: () => (
+            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={12} style={{ paddingHorizontal: spacing.lg }}>
+              <Text style={{ color: colors.text, fontSize: 26 }}>‹</Text>
+            </Pressable>
+          ),
+        }}
+      />
+      <Drawer.Screen
         name="quiz/[id]"
         options={{
           drawerItemStyle: { display: 'none' },
           swipeEnabled: false,
           headerTitle: t('nav.lesson').toUpperCase(),
           headerLeft: () => (
-            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={12} style={{ paddingHorizontal: spacing.lg }}>
+            <Pressable onPress={() => guardedLeave(() => (router.canGoBack() ? router.back() : router.replace('/')))} hitSlop={12} style={{ paddingHorizontal: spacing.lg }}>
               <Text style={{ color: colors.text, fontSize: 22 }}>✕</Text>
             </Pressable>
           ),

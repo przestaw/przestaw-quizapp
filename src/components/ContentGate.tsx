@@ -1,18 +1,20 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import { getContentDb } from '../db/content';
 import { useT } from '../i18n';
-import { settingsReady } from '../lib/settings';
-import { colors, font, spacing } from '../theme/theme';
+import { ensureAvatar, initContent, initUserDb } from '../learning';
+import { settingsReady, useAccent } from '../lib/settings';
+import { colors, font, spacing } from '@quiz/theme';
 
-/** Czeka na bazę treści (przy pierwszym starcie kopiowanie ~22 MB) i na wczytanie ustawień. */
+/** Czeka na bazę treści (przy pierwszym starcie kopiowanie bazy z APK), jej teksty UI i na wczytanie ustawień. */
 export function ContentGate({ children }: { children: ReactNode }) {
   const t = useT();
+  const accent = useAccent();
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([getContentDb(), settingsReady])
+    Promise.all([initContent(), initUserDb(), settingsReady])
+      .then(ensureAvatar)
       .then(() => setState('ready'))
       .catch((e) => {
         setError(String(e?.message ?? e));
@@ -25,7 +27,7 @@ export function ContentGate({ children }: { children: ReactNode }) {
     <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md }}>
       {state === 'loading' ? (
         <>
-          <ActivityIndicator color={colors.primary} size="large" />
+          <ActivityIndicator color={accent.line} size="large" />
           <Text style={{ color: colors.textDim, fontSize: font.sm }}>{t('gate.loading')}</Text>
         </>
       ) : (

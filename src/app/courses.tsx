@@ -1,44 +1,59 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DbImage } from '../components/DbImage';
-import { SectionBar } from '../components/ui';
-import { getCourses } from '../db/repo';
+import { Chips, SectionBar } from '../components/ui';
 import { useT } from '../i18n';
-import { useAccent, useSettings } from '../lib/settings';
+import { getCourseList, useUserDataVersion } from '../learning';
+import { useAccent } from '../lib/settings';
 import { useAsync } from '../lib/useAsync';
-import { colors, font, radius, spacing } from '../theme/theme';
+import { colors, font, radius, spacing } from '@quiz/theme';
 
 export default function Courses() {
   const t = useT();
   const accent = useAccent();
-  const { enrolled } = useSettings();
-  const { data, error } = useAsync(getCourses, []);
+  const version = useUserDataVersion();
+  const [lang, setLang] = useState<'all' | 'pl' | 'en'>('all');
+  const { data, error } = useAsync(getCourseList, [version], { keepPrevious: true });
 
   if (error) return <Text style={styles.err}>{error}</Text>;
-  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={colors.primary} />;
+  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.line} />;
+  const visible = data.filter(({ course }) => lang === 'all' || course.lang === lang);
 
   return (
     <FlatList
       contentContainerStyle={{ padding: spacing.lg }}
-      ListHeaderComponent={<SectionBar title={t('courses.header', { n: data.length })} />}
-      data={data}
-      keyExtractor={(c) => c.id}
+      ListHeaderComponent={
+        <View style={{ gap: spacing.sm, marginBottom: spacing.md }}>
+          <SectionBar title={t('courses.header', { n: visible.length })} />
+          <Chips
+            options={[{ value: 'all' as const, label: t('courses.allLanguages') }, { value: 'pl' as const, label: 'PL' }, { value: 'en' as const, label: 'EN' }]}
+            value={lang}
+            onChange={setLang}
+          />
+        </View>
+      }
+      data={visible}
+      keyExtractor={(c) => c.course.id}
       ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
-      renderItem={({ item }) => (
-        <Pressable style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]} onPress={() => router.push(`/course/${item.id}`)}>
-          <DbImage imageId={item.iconImageId} fixedSize={56} />
+      renderItem={({ item: { course, enrolled } }) => (
+        <Pressable style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]} onPress={() => router.push(`/course/${course.id}`)}>
+          <DbImage imageId={course.iconImageId} fixedSize={56} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>{item.title}</Text>
+            <Text style={styles.title}>{course.title}</Text>
             <Text style={[styles.meta, { color: accent.line }]}>
-              {t('courses.counts', { m: item.moduleCount, q: item.questionCount })}
-              {enrolled.includes(item.id) ? ` · ✓ ${t('courses.enrolled')}` : ''}
+              {t('courses.counts', { m: course.moduleCount, q: course.questionCount })}
+              {` · ${course.lang.toUpperCase()}`}
+              {enrolled ? ` · ✓ ${t('courses.enrolled')}` : ''}
             </Text>
-            {item.description && (
+            {course.description && (
               <Text style={styles.desc} numberOfLines={2}>
-                {item.description}
+                {course.description}
               </Text>
             )}
           </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.textDim} />
         </Pressable>
       )}
     />

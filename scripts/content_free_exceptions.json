@@ -1,0 +1,12 @@
+[
+  {
+    "file": "src/components/DbImage.tsx",
+    "pattern": "from '\\.\\./db/images'",
+    "reason": "Hook ładowania grafik BLOB z content.db (infrastruktura renderowania obrazu po id); nie zawiera logiki nauki ani treści."
+  },
+  {
+    "file": "src/components/MascotImage.tsx",
+    "pattern": "from '\\.\\./db/images'",
+    "reason": "Jak DbImage: odczyt grafiki BLOB po id (Image wymaga uri, nie komponentu DbImage z ramką)."
+  }
+]
