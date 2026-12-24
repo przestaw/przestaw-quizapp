@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DbImage } from '../../components/DbImage';
 import { Badge, Button, SectionBar } from '../../components/ui';
@@ -10,14 +11,32 @@ import { useAsync } from '../../lib/useAsync';
 import { colors, font, radius, spacing } from '@quiz/theme';
 
 export default function CourseModules() {
-  const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
+  return <Course key={id} id={id} />;
+}
+
+function Course({ id }: { id: string }) {
+  const t = useT();
   const accent = useAccent();
   const version = useUserDataVersion();
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const { data, error } = useAsync(() => getCourseView(id), [id, version], { keepPrevious: true });
 
   if (error) return <Text style={styles.err}>{error}</Text>;
   if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.line} />;
+
+  const toggleEnrollment = async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await setEnrolled(id, !data.enrolled);
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <FlatList
@@ -29,8 +48,10 @@ export default function CourseModules() {
             label={data.enrolled ? `✓ ${t('courses.enrolled')} — ${t('courses.unenroll')}` : t('courses.enroll')}
             variant={data.enrolled ? 'tonal' : 'primary'}
             icon={data.enrolled ? 'checkmark-circle' : 'add-circle'}
-            onPress={() => setEnrolled(id, !data.enrolled)}
+            disabled={saving}
+            onPress={toggleEnrollment}
           />
+          {saveError !== null && <Text style={styles.err}>{t('courses.saveError')}: {saveError}</Text>}
           <Button label={t('courses.random')} variant="tonal" icon="shuffle" onPress={() => router.push(`/quiz/${CHALLENGE_ROUTE}:${id}`)} />
           {data.course?.exam && <Button label={t('courses.exam')} variant="tonal" icon="school" onPress={() => router.push(`/quiz/${EXAM_ROUTE}:${id}`)} />}
           {data.dueCount > 0 && <Text style={styles.due}>{t('courses.due', { n: data.dueCount })}</Text>}

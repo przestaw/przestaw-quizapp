@@ -19,29 +19,31 @@
 //                                                            stanu zwraca null (nie rzuca) — UI nie zapisze drugi raz.
 // Moduł nie importuje bazy, Reacta ani expo: odpowiedzi robocze nie trafiają do user.db przed finalize.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import ts from 'typescript';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { DatabaseSync } from 'node:sqlite';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const source = join(root, 'src', 'learning', 'examQueue.ts');
 const require = createRequire(import.meta.url);
 
-// Kompilacja do katalogu w node_modules/.cache (ignorowany przez git), sprzątany na końcu.
-const out = join(root, 'node_modules', '.cache', 'check-exam-queue');
-rmSync(out, { recursive: true, force: true });
-mkdirSync(out, { recursive: true });
+const out = mkdtempSync(join(root, 'scripts', '.exam-'));
 let failed = 0;
 try {
-  const tsc = spawnSync(
-    process.execPath,
-    [require.resolve('typescript/bin/tsc'), '--outDir', out, '--rootDir', join(root, 'src'), '--module', 'commonjs', '--target', 'es2020', '--strict', '--skipLibCheck', '--ignoreConfig', source],
-    { encoding: 'utf8' },
-  );
-  if (tsc.status !== 0) {
-    console.error(tsc.stdout || tsc.stderr);
-    throw new Error('Kompilacja src/learning/examQueue.ts nie powiodła się.');
+  const { paths } = JSON.parse(readFileSync(join(root, 'tsconfig.json'), 'utf8')).compilerOptions;
+  const options = ts.parseJsonConfigFileContent({
+    files: [source, join(root, 'src/learning/index.ts')],
+    compilerOptions: {
+      outDir: out, rootDir: join(root, 'src'), module: 'commonjs', target: 'es2020',
+      strict: true, skipLibCheck: true, jsx: 'react-jsx', noEmitOnError: true, paths,
+    },
+  }, ts.sys, root);
+  const program = ts.createProgram(options.fileNames, options.options);
+  const diagnostics = [...options.errors, ...program.emit().diagnostics];
+  if (diagnostics.length) {
+    throw new Error(ts.formatDiagnostics(diagnostics, ts.createCompilerHost(options.options)));
   }
   const q = require(join(out, 'learning', 'examQueue.js'));
 
@@ -245,6 +247,83 @@ try {
     assert.deepEqual(forbidden, [], 'niedozwolone importy: ' + forbidden.join(', '));
   });
 
+  // Prawdziwa fasada i repozytorium, SQLite w pamięci zamiast natywnego sterownika Expo.
+  const db = new DatabaseSync(':memory:');
+  const mock = (id, exports) => { require.cache[require.resolve(id)] = { exports, loaded: true }; };
+  mock('expo-sqlite', { openDatabaseAsync: async () => ({
+    execAsync: (sql) => db.exec(sql),
+    getFirstAsync: (sql, params = []) => db.prepare(sql).get(...params),
+    getAllAsync: (sql, params = []) => db.prepare(sql).all(...params),
+    runAsync: (sql, params = []) => ({ lastInsertRowId: db.prepare(sql).run(...params).lastInsertRowid }),
+    withTransactionAsync: async (fn) => {
+      db.exec('BEGIN');
+      try { await fn(); db.exec('COMMIT'); }
+      catch (error) { db.exec('ROLLBACK'); throw error; }
+    },
+  }) });
+  for (const id of ['db/content', 'lib/settings', 'i18n']) mock(join(out, id), {});
+  mock(join(out, 'db/repo'), {
+    getRanks: async () => [],
+    isCorrect: (_, selected) => selected[0] === 'a',
+    getQuestionIdsByCourses: async (courses) => Object.fromEntries(courses.map(id => [id, ['q1']])),
+  });
+  const user = require(join(out, 'user/repo'));
+  const { finishSession, answerQuestion, getDueCount, setEnrolled } = require(join(out, 'learning'));
+  const session = async (kind, questions) => ({
+    attemptId: await user.startAttempt({ kind, moduleId: null }), kind, questions, log: [],
+  });
+  const value = (sql) => Object.values(db.prepare(sql).get())[0];
+  const exam = await session('exam', [{ id: 'q1' }, { id: 'q2' }]);
+  const snapshot = q.finalize(q.select(q.createExamQueue(ids(2)), 'q1', ['a']));
+  await assert.rejects(user.recordAnswers([]), /brak odpowiedzi/);
+  await assert.rejects(finishSession(exam, snapshot.slice(0, 1)), /niekompletna/);
+  await assert.rejects(user.completeAttempt(exam.attemptId), /niekompletny/);
+  db.exec(`CREATE TRIGGER fail_answer BEFORE INSERT ON answer_log WHEN NEW.question_id = 'q2'
+           BEGIN SELECT RAISE(ABORT, 'write failed'); END`);
+  await assert.rejects(finishSession(exam, snapshot), /write failed/);
+  assert.equal(value('SELECT completed_at FROM quiz_attempts'), null);
+  assert.equal(value('SELECT COUNT(*) FROM answer_log'), 0);
+  assert.equal(value('SELECT COUNT(*) FROM question_state'), 0);
+  assert.equal(value('SELECT xp FROM user_stats'), 0);
+  assert.deepEqual(exam.log, []);
+  const lesson = await session('lesson', [{ id: 'q2' }]);
+  await assert.rejects(answerQuestion(lesson, lesson.questions[0], ['a']), /write failed/);
+  assert.deepEqual(lesson.log, []);
+  db.exec(`DROP TRIGGER fail_answer;
+           CREATE TRIGGER fail_close BEFORE UPDATE ON quiz_attempts BEGIN SELECT RAISE(ABORT, 'close failed'); END`);
+  await assert.rejects(finishSession(exam, snapshot), /close failed/);
+  assert.equal(value('SELECT COUNT(*) FROM answer_log'), 0);
+  assert.equal(value('SELECT COUNT(*) FROM question_state'), 0);
+  assert.equal(value('SELECT xp FROM user_stats'), 0);
+  assert.deepEqual(exam.log, []);
+  db.exec('DROP TRIGGER fail_close');
+  const result = await finishSession(exam, snapshot);
+  assert.equal(result.exam.answered, 1);
+  assert.equal(result.exam.correct, 1);
+  assert.equal(result.summary.total, 2);
+  assert.equal(value('SELECT xp FROM user_stats'), 17);
+  assert.equal(value('SELECT COUNT(*) FROM answer_log'), 2);
+  await answerQuestion(lesson, lesson.questions[0], ['a']);
+  await assert.rejects(answerQuestion(lesson, lesson.questions[0], ['a']), /powtórzona/);
+  assert.equal((await finishSession(lesson)).summary.total, 1);
+  assert.equal(value('SELECT xp FROM user_stats'), 32);
+  assert.equal(value('SELECT SUM(xp) FROM daily_xp'), 32);
+  console.log('  ok  SQLite: niepełny egzamin, wycofanie zapisu i ponowienie egzaminu oraz lekcji bez duplikatów');
+  passed++;
+
+  db.exec(`CREATE TRIGGER fail_enroll BEFORE INSERT ON enrollments BEGIN SELECT RAISE(ABORT, 'enrollment failed'); END`);
+  await assert.rejects(setEnrolled('demo', true), /enrollment failed/);
+  assert.deepEqual(user.getEnrolledIds(), []);
+  db.exec('DROP TRIGGER fail_enroll');
+  await setEnrolled('demo', true);
+  assert.deepEqual(user.getEnrolledIds(), ['demo']);
+  assert.equal(value('SELECT course_id FROM enrollments'), 'demo');
+  assert.equal(await getDueCount(), 0);
+  db.exec('ALTER TABLE question_state RENAME TO unavailable');
+  await assert.rejects(getDueCount(), /no such table: question_state/);
+  db.close();
+  console.log('  ok  SQLite: zapis na kurs dopiero po sukcesie, błąd odczytu powtórek nie zwraca zera');
+  passed++;
   console.log(`\n${passed} ok, ${failed} błędów`);
 } finally {
   rmSync(out, { recursive: true, force: true });

@@ -35,6 +35,7 @@ export const en: Record<Key, string> = {
   'courses.enrolled': 'Enrolled',
   'courses.enroll': 'Enroll in course',
   'courses.unenroll': 'Leave course',
+  'courses.saveError': 'Could not update course enrollment',
   'profile.avatar': 'Character',
 'courses.exam': 'Practice exam',
 'quiz.exam': 'Exam',
@@ -89,6 +90,7 @@ export const en: Record<Key, string> = {
   'challenge.reviewHeader': 'Review',
   'challenge.reviewDesc': '{n} {n|question|questions} from your courses ready for review.',
   'challenge.reviewNone': 'All caught up for today — check back tomorrow.',
+  'challenge.reviewError': 'Could not load reviews',
   'challenge.reviewStart': 'Start review',
 
   'theory.cards': 'Flashcards: {n}',

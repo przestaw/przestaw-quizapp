@@ -316,19 +316,26 @@ export function openSession(routeId: string): Promise<Session> {
 
 /** Ocenia i zapisuje odpowiedź (SRS, XP) oraz dopisuje ją do dziennika sesji; pusta sesja lub odkryte pytanie → błąd. */
 export async function answerQuestion(session: Session, question: Question, selected: string[]): Promise<AnswerOutcome> {
-  if (session.attemptId == null) throw new Error('answerQuestion: sesja bez próby (pusta)');
+  if (session.kind === 'exam') throw new Error('answerQuestion: egzamin wymaga kompletu odpowiedzi');
   if (session.revealedIds?.includes(question.id)) throw new Error('answerQuestion: odkryta odpowiedź nie może być oceniona');
-  const correct = content.isCorrect(question, selected);
-  const result = await user.recordAnswer({
-    attemptId: session.attemptId,
+  const { entries } = await saveAnswers(session, [{ question, selected }]);
+  return entries[0].outcome;
+}
+
+async function saveAnswers(session: Session, answers: { question: Question; selected: string[] }[]) {
+  const { attemptId } = session;
+  if (attemptId == null) throw new Error('saveAnswers: sesja bez próby');
+  const inputs = answers.map(({ question, selected }) => ({
+    attemptId,
     questionId: question.id,
     moduleId: session.moduleOf?.[question.id] ?? session.moduleId,
-    correct,
+    correct: selected.length > 0 && content.isCorrect(question, selected),
     chosen: selected,
-  });
-  const outcome: AnswerOutcome = { ...result, correct };
-  session.log.push({ question, selected, outcome });
-  return outcome;
+  }));
+  const { results, summary } = await user.recordAnswers(inputs, session.kind === 'exam' ? session.questions.length : undefined);
+  const entries = answers.map((answer, i) => ({ ...answer, outcome: { ...results[i], correct: inputs[i].correct } }));
+  session.log.push(...entries);
+  return { entries, summary };
 }
 
 /** Odkrycie jest lokalne: bez answer_log, XP, SRS i dat aktywności pytania. */
@@ -343,9 +350,20 @@ export function revealQuestion(session: Session, question: Question): string[] {
 }
 
 /** Zamyka próbę i składa wynik do ekranu „Knowledge Strengthened” (rangi, bilans SRS, przegląd błędów). */
-export async function finishSession(session: Session): Promise<SessionResult | null> {
+export async function finishSession(session: Session, answers?: examQueue.ExamAnswer[]): Promise<SessionResult | null> {
   if (session.attemptId == null) return null;
-  const summary = await user.completeAttempt(session.attemptId);
+  let summary: AttemptSummary;
+  // Po błędzie odczytu wyniku nie powtarzamy zatwierdzonej transakcji.
+  if (session.kind === 'exam' && !session.log.length) {
+    if (!answers || answers.length !== session.questions.length || session.questions.some((q, i) => q.id !== answers[i].questionId)) {
+      throw new Error('finishSession: niekompletna kolejka egzaminu');
+    }
+    const saved = await saveAnswers(session, session.questions.map((question, i) => ({ question, selected: answers[i].optionIds })));
+    if (!saved.summary) throw new Error('finishSession: brak wyniku egzaminu');
+    summary = saved.summary;
+  } else {
+    summary = await user.completeAttempt(session.attemptId);
+  }
   const [stats, rs] = await Promise.all([statsView(), ranks()]);
   const rankBefore = rankForLevel(summary.levelBefore, rs);
   const rankAfter = rankForLevel(summary.levelAfter, rs);

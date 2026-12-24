@@ -36,6 +36,7 @@ export const pl = {
   'courses.enrolled': 'Wybrany',
   'courses.enroll': 'Zapisz się na kurs',
   'courses.unenroll': 'Wypisz się z kursu',
+  'courses.saveError': 'Nie udało się zmienić zapisu na kurs',
   'profile.avatar': 'Postać',
   'courses.exam': 'Egzamin próbny',
   'quiz.exam': 'Egzamin',
@@ -92,6 +93,7 @@ export const pl = {
   'challenge.reviewHeader': 'Powtórka',
   'challenge.reviewDesc': 'Na powtórkę czeka {n} {n|pytanie|pytania|pytań} z Twoich kursów.',
   'challenge.reviewNone': 'Na dziś wszystko powtórzone — zajrzyj jutro.',
+  'challenge.reviewError': 'Nie udało się wczytać powtórek',
   'challenge.reviewStart': 'Rozpocznij powtórkę',
 
   // teoria

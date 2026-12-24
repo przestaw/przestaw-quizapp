@@ -261,7 +261,8 @@ export async function getProgressCounts(ids: string[], today: string = dayKey(ne
        FROM question_state WHERE question_id IN (SELECT value FROM json_each(?))`,
     [MASTERED_STREAK, today, JSON.stringify(u)],
   );
-  return { total: u.length, seen: row?.seen ?? 0, mastered: row?.mastered ?? 0, due: row?.due ?? 0 };
+  if (row?.seen == null) throw new Error('user.db: brak liczników postępu');
+  return { total: u.length, seen: row.seen, mastered: row.mastered ?? 0, due: row.due ?? 0 };
 }
 
 /** Najlepszy wynik (%) pełnych, zamkniętych lekcji per moduł; moduły bez takiej lekcji nie występują w wyniku. */
@@ -288,10 +289,13 @@ export async function getBestPercents(moduleIds: string[]): Promise<Map<string, 
 export function setEnrolled(courseId: string, on: boolean): Promise<void> {
   return serial(async () => {
     const db = await getDb();
-    if (on) await db.runAsync('INSERT OR IGNORE INTO enrollments (course_id, enrolled_at) VALUES (?, ?)', [courseId, Date.now()]);
-    else await db.runAsync('DELETE FROM enrollments WHERE course_id = ?', [courseId]);
-    const rows = await db.getAllAsync<{ course_id: string }>('SELECT course_id FROM enrollments ORDER BY enrolled_at');
-    enrolled = rows.map((r) => r.course_id);
+    if (on) {
+      await db.runAsync('INSERT INTO enrollments (course_id, enrolled_at) VALUES (?, ?) ON CONFLICT(course_id) DO NOTHING', [courseId, Date.now()]);
+      if (!enrolled.includes(courseId)) enrolled = [...enrolled, courseId];
+    } else {
+      await db.runAsync('DELETE FROM enrollments WHERE course_id = ?', [courseId]);
+      enrolled = enrolled.filter(id => id !== courseId);
+    }
     bump();
   });
 }
@@ -309,19 +313,41 @@ export function startAttempt(input: { kind: AttemptKind; moduleId: string | null
   });
 }
 
-/** W jednej transakcji zapisuje odpowiedź: stan SRS, XP i serie, answer_log oraz dzienne XP; próba nieistniejąca lub zamknięta → błąd. */
-export function recordAnswer(input: AnswerInput): Promise<AnswerResult> {
+/** Cały egzamin albo jedna odpowiedź z lekcji. Błąd dowolnej odpowiedzi wycofuje także XP i SRS. */
+export function recordAnswers(inputs: AnswerInput[], expectedExamSize?: number) {
   return serial(async () => {
     const db = await getDb();
-    const now = input.now ?? new Date();
-    const today = dayKey(now);
-    let result!: AnswerResult;
+    const results: AnswerResult[] = [];
+    let summary: AttemptSummary | undefined;
 
     await db.withTransactionAsync(async () => {
-      const attempt = await db.getFirstAsync<{ id: number; completed_at: number | null }>('SELECT id, completed_at FROM quiz_attempts WHERE id = ?', [input.attemptId]);
-      if (!attempt) throw new Error(`recordAnswer: próba ${input.attemptId} nie istnieje`);
-      if (attempt.completed_at != null) throw new Error(`recordAnswer: próba ${input.attemptId} jest już zamknięta`);
+      if (!inputs.length) throw new Error('recordAnswers: brak odpowiedzi');
+      const attemptId = inputs[0].attemptId;
+      const attempt = await db.getFirstAsync<{ kind: AttemptKind; completed_at: number | null }>('SELECT kind, completed_at FROM quiz_attempts WHERE id = ?', [attemptId]);
+      if (!attempt || attempt.completed_at != null) throw new Error(`recordAnswers: brak otwartej próby ${attemptId}`);
+      if (attempt.kind === 'exam' && inputs.length !== expectedExamSize) throw new Error('recordAnswers: niekompletny egzamin');
+      const saved = await db.getAllAsync<{ question_id: string }>('SELECT question_id FROM answer_log WHERE attempt_id = ?', [attemptId]);
+      const seen = new Set(saved.map(row => row.question_id));
+      for (const input of inputs) {
+        if (input.attemptId !== attemptId) throw new Error('recordAnswers: różne próby');
+        if (seen.has(input.questionId)) throw new Error('recordAnswers: powtórzona odpowiedź');
+        seen.add(input.questionId);
+        results.push(await writeAnswer(input));
+      }
+      if (attempt.kind === 'exam') summary = await closeAttempt(db, attemptId, new Date(), expectedExamSize);
+    });
 
+    // Po COMMIT błąd subskrybenta nie może spowodować ponownego zapisu.
+    try {
+      bump();
+    } catch (error) {
+      console.error(error);
+    }
+    return { results, summary };
+
+    async function writeAnswer(input: AnswerInput): Promise<AnswerResult> {
+      const now = input.now ?? new Date();
+      const today = dayKey(now);
       const prevRow = await db.getFirstAsync<StateRow>(`SELECT ${STATE_COLUMNS} FROM question_state WHERE question_id = ?`, [input.questionId]);
       const prev = prevRow ? rowToState(prevRow) : EMPTY_STATE;
       const next = applyAnswer(prev, input.correct, now);
@@ -351,7 +377,7 @@ export function recordAnswer(input: AnswerInput): Promise<AnswerResult> {
       );
       await db.runAsync('INSERT INTO daily_xp (date, xp) VALUES (?, ?) ON CONFLICT(date) DO UPDATE SET xp = xp + excluded.xp', [today, xpGained]);
 
-      result = {
+      return {
         xpGained,
         xp,
         level: levelFromXp(xp).level,
@@ -365,10 +391,7 @@ export function recordAnswer(input: AnswerInput): Promise<AnswerResult> {
         dueAt: next.dueAt as string,
         nextReviewInDays: daysBetween(today, next.dueAt as string),
       };
-    });
-
-    bump();
-    return result;
+    }
   });
 }
 
@@ -377,74 +400,75 @@ export function completeAttempt(attemptId: number, now: Date = new Date()): Prom
   return serial(async () => {
     const db = await getDb();
     let summary!: AttemptSummary;
-    let changed = false;
-    let goalJustCompleted = false;
-
     await db.withTransactionAsync(async () => {
-      const a = await db.getFirstAsync<AttemptRow>(
-        `SELECT id, kind, module_id, started_at, completed_at, score, total_questions, duration_seconds, xp_earned, level_before, level_after
-           FROM quiz_attempts WHERE id = ?`,
-        [attemptId],
-      );
-      if (!a) throw new Error(`completeAttempt: próba ${attemptId} nie istnieje`);
-
-      let total = a.total_questions;
-      let correct = a.score;
-      let xpEarned = a.xp_earned;
-      let durationSeconds = a.duration_seconds;
-      let levelBefore = a.level_before ?? 1;
-      let levelAfter = a.level_after ?? 1;
-
-      if (a.completed_at == null) {
-        const agg = await db.getFirstAsync<{ total: number; correct: number | null; xp: number | null }>(
-          'SELECT COUNT(*) AS total, SUM(is_correct) AS correct, SUM(xp) AS xp FROM answer_log WHERE attempt_id = ?',
-          [attemptId],
-        );
-        const stats = await db.getFirstAsync<StatsRow>(STATS_SQL);
-        total = agg?.total ?? 0;
-        correct = agg?.correct ?? 0;
-        xpEarned = agg?.xp ?? 0;
-        durationSeconds = Math.max(0, Math.round((now.getTime() - a.started_at) / 1000));
-        levelAfter = levelFromXp(stats?.xp ?? 0).level;
-        levelBefore = levelFromXp(Math.max(0, (stats?.xp ?? 0) - xpEarned)).level;
-        await db.runAsync(
-          `UPDATE quiz_attempts SET completed_at = ?, score = ?, total_questions = ?, duration_seconds = ?, xp_earned = ?, level_before = ?, level_after = ?
-            WHERE id = ?`,
-          [now.getTime(), correct, total, durationSeconds, xpEarned, levelBefore, levelAfter, attemptId],
-        );
-        changed = true;
-
-        // Cel dzienny: wykonany po zamknięciu próby => pierwszy raz tego dnia przedłuża passę (dni z wykonanym celem).
-        const goal = await readDailyGoal(db, now);
-        if (goal.completed) {
-          const s = await db.getFirstAsync<StatsRow>(STATS_SQL);
-          if (s && s.last_goal_date !== dayKey(now)) {
-            const next = nextStreakDays(s.streak_days, s.last_goal_date, now);
-            await db.runAsync('UPDATE user_stats SET streak_days = ?, last_goal_date = ? WHERE id = 1', [next.streakDays, dayKey(now)]);
-            goalJustCompleted = true;
-          }
-        }
-      }
-
-      summary = {
-        attemptId,
-        kind: a.kind,
-        moduleId: a.module_id,
-        total,
-        correct,
-        percent: total > 0 ? Math.round((correct / total) * 100) : 0,
-        xpEarned,
-        durationSeconds,
-        levelBefore,
-        levelAfter,
-        leveledUp: levelAfter > levelBefore,
-        goalJustCompleted,
-      };
+      summary = await closeAttempt(db, attemptId, now);
     });
-
-    if (changed) bump();
+    bump();
     return summary;
   });
+}
+
+async function closeAttempt(db: SQLite.SQLiteDatabase, attemptId: number, now: Date, expectedExamSize?: number): Promise<AttemptSummary> {
+  let goalJustCompleted = false;
+  const a = await db.getFirstAsync<AttemptRow>(
+    `SELECT id, kind, module_id, started_at, completed_at, score, total_questions, duration_seconds, xp_earned, level_before, level_after
+       FROM quiz_attempts WHERE id = ?`,
+    [attemptId],
+  );
+  if (!a) throw new Error(`completeAttempt: próba ${attemptId} nie istnieje`);
+
+  let total = a.total_questions;
+  let correct = a.score;
+  let xpEarned = a.xp_earned;
+  let durationSeconds = a.duration_seconds;
+  let levelBefore = a.level_before ?? 1;
+  let levelAfter = a.level_after ?? 1;
+
+  if (a.completed_at == null) {
+    const agg = await db.getFirstAsync<{ total: number; questions: number; correct: number | null; xp: number | null }>(
+      'SELECT COUNT(*) AS total, COUNT(DISTINCT question_id) AS questions, SUM(is_correct) AS correct, SUM(xp) AS xp FROM answer_log WHERE attempt_id = ?',
+      [attemptId],
+    );
+    const stats = await db.getFirstAsync<StatsRow>(STATS_SQL);
+    if (!agg || !stats) throw new Error('completeAttempt: brak statystyk próby lub użytkownika');
+    total = agg.total;
+    if (a.kind === 'exam' && (!total || total !== expectedExamSize || agg.questions !== total)) {
+      throw new Error('completeAttempt: niekompletny zapis egzaminu');
+    }
+    correct = agg.correct ?? 0;
+    xpEarned = agg.xp ?? 0;
+    durationSeconds = Math.max(0, Math.round((now.getTime() - a.started_at) / 1000));
+    levelAfter = levelFromXp(stats.xp).level;
+    levelBefore = levelFromXp(Math.max(0, stats.xp - xpEarned)).level;
+    await db.runAsync(
+      `UPDATE quiz_attempts SET completed_at = ?, score = ?, total_questions = ?, duration_seconds = ?, xp_earned = ?, level_before = ?, level_after = ?
+        WHERE id = ?`,
+      [now.getTime(), correct, total, durationSeconds, xpEarned, levelBefore, levelAfter, attemptId],
+    );
+
+    // Cel dzienny: wykonany po zamknięciu próby => pierwszy raz tego dnia przedłuża passę (dni z wykonanym celem).
+    const goal = await readDailyGoal(db, now);
+    if (goal.completed && stats.last_goal_date !== dayKey(now)) {
+      const next = nextStreakDays(stats.streak_days, stats.last_goal_date, now);
+      await db.runAsync('UPDATE user_stats SET streak_days = ?, last_goal_date = ? WHERE id = 1', [next.streakDays, dayKey(now)]);
+      goalJustCompleted = true;
+    }
+  }
+
+  return {
+    attemptId,
+    kind: a.kind,
+    moduleId: a.module_id,
+    total,
+    correct,
+    percent: total > 0 ? Math.round((correct / total) * 100) : 0,
+    xpEarned,
+    durationSeconds,
+    levelBefore,
+    levelAfter,
+    leveledUp: levelAfter > levelBefore,
+    goalJustCompleted,
+  };
 }
 
 /** Czyści postępy; zapisane kursy zostają. */

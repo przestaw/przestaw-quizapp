@@ -10,7 +10,7 @@ import { MascotImage } from '../../components/MascotImage';
 import { ResultView } from '../../components/ResultView';
 import { Button, Panel } from '../../components/ui';
 import { tNow, useT } from '../../i18n';
-import { answerQuestion, canRevealAnswer, EXAM_ROUTE, examQueue, finishSession, getExamInfo, isCorrect, openSession, revealQuestion, type AnswerOutcome, type ExamQueueState, type Session, type SessionResult } from '../../learning';
+import { answerQuestion, canRevealAnswer, EXAM_ROUTE, examQueue, finishSession, getExamInfo, isCorrect, openSession, revealQuestion, type AnswerOutcome, type ExamAnswer, type ExamQueueState, type Session, type SessionResult } from '../../learning';
 import { setLeaveGuard } from '../../lib/leaveGuard';
 import { consumeKeepQuizOnBlur } from '../../lib/quizKeep';
 import { SeeInTheory } from '../../components/TheoryLinks';
@@ -18,18 +18,25 @@ import { useAccent, useSettings } from '../../lib/settings';
 import { useAsync } from '../../lib/useAsync';
 import { colors, font, spacing } from '@quiz/theme';
 
-// Ekran w drawerze nie jest odmontowywany po wyjściu, więc po każdym opuszczeniu startujemy z czystą sesją.
+// Drawer zachowuje ekran w tle. Nie montujemy tam nowej próby.
 export default function QuizScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [epoch, setEpoch] = useState(0);
-  useFocusEffect(useCallback(() => () => { if (!consumeKeepQuizOnBlur()) setEpoch((e) => e + 1); }, []));
-  const abandon = useCallback(() => setEpoch((e) => e + 1), []);
+  const [active, setActive] = useState(false);
+  useFocusEffect(useCallback(() => {
+    setActive(true);
+    return () => { if (!consumeKeepQuizOnBlur()) setActive(false); };
+  }, []));
+  return active ? <QuizEntry key={id} id={id} /> : null;
+}
+
+function QuizEntry({ id }: { id: string }) {
+  const [run, setRun] = useState(0);
   const [started, setStarted] = useState(false);
+  const abandon = useCallback(() => setStarted(false), []);
   const t = useT();
   const examCourseId = id.startsWith(`${EXAM_ROUTE}:`) ? id.slice(EXAM_ROUTE.length + 1) : null;
   const { data: exam, error: examError } = useAsync(() => (examCourseId ? getExamInfo(examCourseId) : Promise.resolve(null)), [examCourseId]);
   // Egzamin: najpierw zasady, dopiero „Start” otwiera próbę i uruchamia zegar.
-  useEffect(() => setStarted(false), [epoch]);
   if (id.startsWith(`${EXAM_ROUTE}:`) && !started) {
     return (
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
@@ -45,18 +52,18 @@ export default function QuizScreen() {
       </ScrollView>
     );
   }
-  return <QuizSession key={`${id}-${epoch}`} id={id} onAbandon={abandon} />;
+  return <QuizSession key={run} id={id} onAbandon={abandon} onAgain={() => setRun((r) => r + 1)} />;
 }
 
 const fmtTime = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
-function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
+function QuizSession({ id, onAbandon, onAgain }: { id: string; onAbandon: () => void; onAgain: () => void }) {
   const t = useT();
   const navigation = useNavigation();
   const { instantAnswer } = useSettings();
   const accent = useAccent();
-  const [run, setRun] = useState(0); // zmiana = nowa sesja ("Jeszcze raz")
-  const { data: session, error } = useAsync(() => openSession(id), [id, run]); // bez keepPrevious: nowa sesja = nowe pytania
+  const opening = useRef<Promise<Session> | null>(null);
+  const { data: session, error } = useAsync(() => opening.current ??= openSession(id), [id]);
 
   // Nagłówek wg rodzaju sesji (lekcja / wyzwanie / powtórka)
   useEffect(() => {
@@ -69,7 +76,7 @@ function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [checked, setChecked] = useState(false);
   const [revealed, setRevealed] = useState(false);
-  const [results, setResults] = useState<boolean[]>([]);
+  const [saving, setSaving] = useState(false);
   const [outcome, setOutcome] = useState<AnswerOutcome | null>(null);
   const [result, setResult] = useState<SessionResult | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -77,11 +84,9 @@ function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
 
   const [timeUp, setTimeUp] = useState(false);
   const [left, setLeft] = useState<number | null>(null);
-  const pending = useRef<Promise<unknown>[]>([]);
   const isExam = session?.kind === 'exam';
   const audioScope = useRef<AudioScope>({ active: false });
   const actionQuestion = useRef<string | null>(null);
-  const visibleQuestion = useRef<string | null>(null);
   useFocusEffect(useCallback(() => {
     audioScope.current = { active: true };
     return () => cancelAudioScope(audioScope.current);
@@ -104,36 +109,19 @@ function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
   const total = session?.questions.length ?? 0;
   // Egzamin: odpowiedzi robocze w kolejce (examQueue), do user.db dopiero przy zakończeniu — jednorazowo.
   const [exam, setExam] = useState<{ session: Session; queue: ExamQueueState } | null>(null);
-  const [examDone, setExamDone] = useState(false);
+  const [answers, setAnswers] = useState<ExamAnswer[]>();
   const examRef = useRef(exam);
   examRef.current = exam;
-  const examSaved = useRef(false);
   useEffect(() => {
-    if (session?.kind === 'exam') setExam({ session, queue: examQueue.createExamQueue(session.questions.map((x) => x.id)) });
+    if (session?.kind === 'exam' && total) setExam({ session, queue: examQueue.createExamQueue(session.questions.map((x) => x.id)) });
   }, [session]);
   const queue = exam && exam.session === session ? exam.queue : null;
 
   const finishExam = useCallback(() => {
     const cur = examRef.current;
-    if (!cur || cur.session !== session || examSaved.current) return;
-    const answers = examQueue.finalize(cur.queue);
-    if (!answers) return;
-    examSaved.current = true;
-    const scope = audioScope.current;
-    const byId = new Map(cur.session.questions.map((x) => [x.id, x]));
-    // Zapis po kolei: każde pytanie dokładnie raz, brak odpowiedzi = błędna.
-    pending.current.push((async () => {
-      for (const a of answers) {
-        const question = byId.get(a.questionId);
-        if (!question) continue;
-        try {
-          await answerQuestion(cur.session, question, a.optionIds);
-        } catch (e: any) {
-          if (scope.active) setActionError(String(e?.message ?? e));
-        }
-      }
-    })());
-    setExamDone(true);
+    if (!cur || cur.session !== session || !audioScope.current.active) return;
+    const snapshot = examQueue.finalize(cur.queue);
+    if (snapshot) setAnswers(snapshot);
   }, [session]);
 
   // Po upływie czasu kończymy egzamin z tym, co zaznaczono (bez potwierdzenia).
@@ -142,14 +130,18 @@ function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
   }, [timeUp, queue, finishExam]);
 
   // Wyjście w trakcie egzaminu: potwierdzenie, odpowiedzi robocze przepadają.
-  const examInProgress = isExam && !!queue && !examDone;
+  const examInProgress = isExam && !!queue && !result && !session.log.length;
   useFocusEffect(useCallback(() => {
     if (!examInProgress) return;
-    const ask = (leave: () => void) =>
+    const ask = (leave: () => void) => {
+      if (finishing.current) return;
       Alert.alert(tNow('exam.leaveTitle'), tNow('exam.leaveBody'), [
         { text: tNow('exam.resume'), style: 'cancel' },
-        { text: tNow('exam.leaveConfirm'), style: 'destructive', onPress: () => { leave(); onAbandon(); } },
+        { text: tNow('exam.leaveConfirm'), style: 'destructive', onPress: () => {
+          if (!finishing.current) { leave(); onAbandon(); }
+        } },
       ]);
+    };
     const removeGuard = setLeaveGuard(ask);
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       ask(() => (router.canGoBack() ? router.back() : router.replace('/')));
@@ -161,16 +153,15 @@ function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
     };
   }, [examInProgress, onAbandon]));
 
-  const finished = total > 0 && (isExam ? examDone : index >= total || timeUp);
-  visibleQuestion.current = finished ? null : session?.questions[index]?.id ?? null;
+  const finished = total > 0 && (isExam ? !!answers : index >= total);
 
   // Po ostatnim pytaniu zamykamy próbę (idempotentnie); wynik pochodzi z user.db.
-  useEffect(() => {
+  const finish = useCallback(() => {
     if (!finished || !session || finishing.current) return;
     finishing.current = true;
+    setActionError(null);
     const scope = audioScope.current;
-    Promise.allSettled(pending.current)
-      .then(() => finishSession(session))
+    finishSession(session, answers)
       .then((completed) => {
         if (!scope.active) return;
         setResult(completed);
@@ -184,8 +175,12 @@ function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
           leveledUp: completed.summary.leveledUp,
         }), scope);
       })
-      .catch((e) => { if (scope.active) setActionError(String(e?.message ?? e)); });
-  }, [finished, session]);
+      .catch((e) => {
+        finishing.current = false;
+        if (scope.active) setActionError(String(e?.message ?? e));
+      });
+  }, [finished, session, answers]);
+  useEffect(finish, [finish]);
 
   if (error) return <Text style={styles.err}>{error}</Text>;
   if (!session) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.line} />;
@@ -199,32 +194,21 @@ function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
   }
 
   if (finished) {
+    if (!result) return (
+      <View style={styles.center}>
+        {actionError !== null ? <>
+          <Text style={styles.err}>{actionError}</Text>
+          <Button label={t('quiz.again')} onPress={finish} />
+        </> : <ActivityIndicator color={accent.line} />}
+      </View>
+    );
     return (
       <ResultView
         result={result}
-        correct={result?.exam?.correct ?? results.filter(Boolean).length}
-        total={isExam ? total : result?.summary.total ?? results.length}
-        error={actionError}
-        onAgain={() => {
-          cancelAudioScope(audioScope.current);
-          audioScope.current = { active: true };
-          actionQuestion.current = null;
-          finishing.current = false;
-          setIndex(0);
-          setResults([]);
-          setSelected([]);
-          setChecked(false);
-          setRevealed(false);
-          setOutcome(null);
-          setResult(null);
-          setActionError(null);
-          pending.current = [];
-          setTimeUp(false);
-          setExam(null);
-          setExamDone(false);
-          examSaved.current = false;
-          setRun((r) => r + 1);
-        }}
+        correct={result.summary.correct}
+        total={result.summary.total}
+        error={null}
+        onAgain={onAgain}
         onClose={() => router.replace('/courses')}
       />
     );
@@ -252,23 +236,26 @@ function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
     if (checked || actionQuestion.current === q.id) return;
     actionQuestion.current = q.id;
     const scope = audioScope.current;
-    setChecked(true);
-    setOutcome(null);
-    setResults((r) => [...r, isCorrect(q, sel)]);
-    const recording = answerQuestion(session, q, sel)
+    setSaving(true);
+    setActionError(null);
+    answerQuestion(session, q, sel)
       .then((answer) => {
-        if (!scope.active || visibleQuestion.current !== q.id) return;
+        setSaving(false);
+        setChecked(true);
         setOutcome(answer);
         playUiEvent(`attempt:${session.attemptId}:question:${q.id}`, [answer.correct ? 'correct' : 'incorrect'], scope);
-      })
-      .catch((e) => { if (scope.active) setActionError(String(e?.message ?? e)); });
-    pending.current.push(recording);
+      }, (e) => {
+        actionQuestion.current = null;
+        setSaving(false);
+        setActionError(String(e?.message ?? e));
+      });
   };
 
   const reveal = () => {
     if (checked || actionQuestion.current === q.id) return;
     try {
       setSelected(revealQuestion(session, q));
+      setActionError(null);
       actionQuestion.current = q.id;
       setRevealed(true);
       setChecked(true);
@@ -279,7 +266,7 @@ function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
   };
 
   const toggle = (optId: string) => {
-    if (checked) return;
+    if (checked || actionQuestion.current === q.id) return;
     if (!q.multi) {
       setSelected([optId]);
       if (auto) check([optId]);
@@ -289,7 +276,7 @@ function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
   };
 
   const next = () => {
-    setIndex((i) => i + 1);
+    setIndex(index + 1);
     setSelected([]);
     setChecked(false);
     setRevealed(false);
@@ -333,7 +320,6 @@ function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
                 </Text>
               )}
             </Panel>
-            {actionError && <Text style={styles.err}>{actionError}</Text>}
             <ExplanationBlock
               text={q.explanation}
               images={q.explanationImages}
@@ -350,7 +336,8 @@ function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
         )}
       </ScrollView>
 
-      {(checked || !auto || canRevealAnswer(session.kind)) && (
+      {actionError !== null && <Text style={styles.err}>{actionError}</Text>}
+      {saving ? <ActivityIndicator color={accent.line} /> : (checked || !auto || canRevealAnswer(session.kind) || actionError !== null) && (
         <View style={[styles.footer, !checked && canRevealAnswer(session.kind) && styles.footerSplit]}>
           {!checked && canRevealAnswer(session.kind) && (
             <View style={{ flex: 1 }}>
@@ -360,8 +347,8 @@ function QuizSession({ id, onAbandon }: { id: string; onAbandon: () => void }) {
           <View style={!checked && canRevealAnswer(session.kind) ? { flex: 1 } : undefined}>
             {checked ? (
               <Button label={index + 1 === total ? t('quiz.finish') : t('quiz.next')} onPress={next} />
-            ) : !auto ? (
-              <Button label={t('quiz.check')} onPress={() => check(selected)} disabled={selected.length === 0} />
+            ) : !auto || actionError !== null ? (
+              <Button label={t(actionError !== null ? 'quiz.again' : 'quiz.check')} onPress={() => check(selected)} disabled={selected.length === 0} />
             ) : null}
           </View>
         </View>

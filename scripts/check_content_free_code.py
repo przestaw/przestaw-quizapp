@@ -6,7 +6,7 @@ identyfikatorów z content.db ani tekstów merytorycznych. Skan zgłasza:
   2. literały równe identyfikatorom z content.db (kursy, moduły, rozdziały, karty, awatary),
   3. polskie literały poza src/i18n (teksty UI idą przez i18n, treść przez bazę).
 Świadome wyjątki: scripts/content_free_exceptions.json (plik, wzorzec, uzasadnienie).
-Uruchomienie: python scripts/check_content_free_code.py   (kod wyjścia 1 = naruszenia)
+Uruchomienie: python3 scripts/check_content_free_code.py [ścieżka do content.db]
 """
 import json
 import re
@@ -16,7 +16,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
-DB = ROOT / "assets" / "db" / "content.db"
 EXCEPTIONS = Path(__file__).with_name("content_free_exceptions.json")
 
 # Słowa dziedzinowe: rdzenie (dowolne miejsce w słowie) i całe słowa (krótkie, łatwo o fałszywe trafienia).
@@ -37,18 +36,13 @@ COMMENT_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
 DEV_MESSAGE_RE = re.compile(r"\b(Error|console\.\w+)\(")
 
 
-def content_ids():
-    """Identyfikatory treści z content.db (puste, gdy bazy jeszcze nie ma)."""
-    if not DB.exists():
-        return set()
-    db = sqlite3.connect(DB)
+def content_ids(path):
+    """Identyfikatory z bazy sprawdzanej aplikacji."""
+    db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
     ids = set()
     for sql in ("SELECT id FROM courses", "SELECT slug FROM courses", "SELECT id FROM modules", "SELECT id FROM theory_chapters",
                 "SELECT id FROM theory_figures", "SELECT id FROM avatars"):
-        try:
-            ids |= {r[0] for r in db.execute(sql) if r[0] and len(r[0]) >= 3}
-        except sqlite3.Error:
-            pass
+        ids |= {r[0] for r in db.execute(sql) if r[0] and len(r[0]) >= 3}
     db.close()
     return ids
 
@@ -109,7 +103,9 @@ def main():
     """Skanuje src/ (i nieużywane klucze i18n), wypisuje naruszenia; kod wyjścia 1 przy naruszeniach, 0 gdy OK."""
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    ids = content_ids()
+    if len(sys.argv) > 2:
+        sys.exit(__doc__)
+    ids = content_ids(Path(sys.argv[1]) if len(sys.argv) == 2 else ROOT / "assets/db/content.db")
     exceptions = load_exceptions()
     violations = []
     for path in sorted(SRC.rglob("*")):

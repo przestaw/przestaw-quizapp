@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { ScrollView, Text } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, ScrollView, Text } from 'react-native';
 import { Button, Panel, SectionBar } from '../components/ui';
 import { useT } from '../i18n';
 import { CHALLENGE_ROUTE, getDueCount, REVIEW_ROUTE, useEnrolled, useUserDataVersion } from '../learning';
@@ -12,9 +13,9 @@ export default function Practice() {
   const { challengeSize } = useSettings();
   const enrolled = useEnrolled();
   const version = useUserDataVersion();
-  const { data: dueCount } = useAsync(getDueCount, [version], { keepPrevious: true });
+  const [retry, setRetry] = useState(0);
+  const { data: due, error } = useAsync(getDueCount, [version, retry]);
   const canStart = enrolled.length > 0;
-  const due = dueCount ?? 0;
 
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
@@ -33,8 +34,17 @@ export default function Practice() {
 
       <SectionBar title={t('challenge.reviewHeader')} />
       <Panel style={{ gap: spacing.md }}>
-        <Text style={{ color: colors.text, fontSize: font.sm }}>{due > 0 ? t('challenge.reviewDesc', { n: due }) : t('challenge.reviewNone')}</Text>
-        <Button label={t('challenge.reviewStart')} variant="tonal" icon="refresh" disabled={due === 0} onPress={() => router.push(`/quiz/${REVIEW_ROUTE}`)} />
+        {error !== null ? (
+          <>
+            <Text style={{ color: colors.errorBorder }}>{t('challenge.reviewError')}: {error}</Text>
+            <Button label={t('quiz.again')} variant="tonal" icon="refresh" onPress={() => setRetry(n => n + 1)} />
+          </>
+        ) : due === null ? <ActivityIndicator /> : (
+          <>
+            <Text style={{ color: colors.text, fontSize: font.sm }}>{due > 0 ? t('challenge.reviewDesc', { n: due }) : t('challenge.reviewNone')}</Text>
+            <Button label={t('challenge.reviewStart')} variant="tonal" icon="refresh" disabled={due === 0} onPress={() => router.push(`/quiz/${REVIEW_ROUTE}`)} />
+          </>
+        )}
       </Panel>
     </ScrollView>
   );

@@ -4,6 +4,12 @@ Historia wydań, od najnowszego. Każdy wpis odpowiada kamieniowi przepisanej hi
 
 ---
 
+## v0.2.1 (2026-12-24) — stabilizacja
+
+- Egzamin zapisuje odpowiedzi i wynik w jednej transakcji. Błąd zapisu pozwala ponowić operację bez podwójnego XP.
+- Wyjście z quizu nie otwiera próby w tle. Widoczne błędy zapisu na kurs i wczytywania powtórek.
+- React Native Screens 4.28.0 z poprawką awarii podczas startu na Androidzie.
+
 ## v0.2.0 (2026-12-23) — wspólny silnik i samodzielne demo
 
 - Silnik działa jako submoduł lub samodzielna aplikacja z kursami matematyki PL i EN.
