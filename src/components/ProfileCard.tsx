@@ -45,7 +45,7 @@ export function ProfileCard() {
             {stats.rankId ? `${t(`rank.${stats.rankId}`)} ` : ''}
             {shownName}
           </Text>
-          <Text style={[styles.level, { color: accent.line }]}>{t('home.level', { n: stats.level, into: stats.xpIntoLevel, per: stats.xpPerLevel })}</Text>
+          <Text style={[styles.level, { color: accent.accentText }]}>{t('home.level', { n: stats.level, into: stats.xpIntoLevel, per: stats.xpPerLevel })}</Text>
           <View style={styles.track}>
             <View style={[styles.fill, { width: `${(stats.xpIntoLevel / stats.xpPerLevel) * 100}%`, backgroundColor: accent.line }]} />
           </View>
@@ -65,7 +65,7 @@ export function ProfileCard() {
       <Text style={styles.label}>{t('profile.avatar')}</Text>
       <View style={styles.avatars}>
         {(avatars ?? []).map((a) => (
-          <Pressable key={a.id} onPress={() => updateSettings({ avatar: a.id })} accessibilityLabel={a.name} style={[styles.avatarItem, current?.id === a.id && { borderColor: accent.line }]}>
+          <Pressable key={a.id} onPress={() => updateSettings({ avatar: a.id })} accessibilityRole="button" accessibilityState={{selected: current?.id === a.id}} accessibilityLabel={a.name} style={[styles.avatarItem, current?.id === a.id && { borderColor: accent.accentText }]}>
             <DbImage imageId={a.imageId} alt={a.name} fixedSize={56} style={styles.avatar} />
           </Pressable>
         ))}
@@ -92,20 +92,20 @@ export function ProfileCard() {
 }
 
 const styles = StyleSheet.create({
-  avatar: { backgroundColor: 'transparent', borderWidth: 0 },
-  avatars: { flexDirection: 'row', gap: spacing.sm },
-  avatarItem: { borderWidth: 2, borderColor: colors.border, borderRadius: radius, padding: 2 },
+  avatar: { backgroundColor: 'transparent', borderWidth: 0, borderRadius: radius.pill },
+  avatars: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  avatarItem: { borderWidth: 2, borderColor: colors.border, borderRadius: radius.pill, padding: 2 },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   name: { color: colors.text, fontSize: font.lg, fontWeight: '800' },
   level: { fontSize: font.xs, marginTop: 2, marginBottom: 6 },
-  track: { height: 8, backgroundColor: colors.border, borderRadius: radius, overflow: 'hidden' },
+  track: { height: 8, backgroundColor: colors.border, borderRadius: radius.pill, overflow: 'hidden' },
   fill: { height: 8 },
   row: { flexDirection: 'row', gap: spacing.sm },
-  stat: { flex: 1, backgroundColor: colors.panelAlt, borderRadius: radius, padding: spacing.sm, alignItems: 'center' },
-  statValue: { color: colors.text, fontSize: font.lg, fontWeight: '800' },
+  stat: { flex: 1, backgroundColor: colors.panelAlt, borderRadius: radius.card, padding: spacing.sm, alignItems: 'center' },
+  statValue: { color: colors.text, fontSize: font.lg, fontWeight: '800', fontVariant: ['tabular-nums'] },
   statLabel: { color: colors.textDim, fontSize: 10, marginTop: 2, textAlign: 'center' },
   hint: { color: colors.textDim, fontSize: font.xs },
   label: { color: colors.text, fontSize: font.sm, fontWeight: '700' },
   nameRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
-  input: { flex: 1, color: colors.text, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius, paddingHorizontal: spacing.md, paddingVertical: 10, fontSize: font.md },
+  input: { flex: 1, minHeight: 48, color: colors.text, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.control, paddingHorizontal: spacing.md, paddingVertical: 10, fontSize: font.md },
 });

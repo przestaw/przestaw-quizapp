@@ -28,7 +28,7 @@ export default function Practice() {
         {canStart ? (
           <Button label={t('challenge.start')} onPress={() => router.push(`/quiz/${CHALLENGE_ROUTE}`)} />
         ) : (
-          <Button label={t('home.pickCourse')} variant="tonal" onPress={() => router.push('/courses')} />
+          <Button label={t('home.pickCourse')} variant="outline" onPress={() => router.push('/courses')} />
         )}
       </Panel>
 
@@ -37,12 +37,12 @@ export default function Practice() {
         {error !== null ? (
           <>
             <Text style={{ color: colors.errorBorder }}>{t('challenge.reviewError')}: {error}</Text>
-            <Button label={t('quiz.again')} variant="tonal" icon="refresh" onPress={() => setRetry(n => n + 1)} />
+            <Button label={t('quiz.again')} variant="outline" icon="refresh" onPress={() => setRetry(n => n + 1)} />
           </>
         ) : due === null ? <ActivityIndicator /> : (
           <>
             <Text style={{ color: colors.text, fontSize: font.sm }}>{due > 0 ? t('challenge.reviewDesc', { n: due }) : t('challenge.reviewNone')}</Text>
-            <Button label={t('challenge.reviewStart')} variant="tonal" icon="refresh" disabled={due === 0} onPress={() => router.push(`/quiz/${REVIEW_ROUTE}`)} />
+            <Button label={t('challenge.reviewStart')} variant="outline" icon="refresh" disabled={due === 0} onPress={() => router.push(`/quiz/${REVIEW_ROUTE}`)} />
           </>
         )}
       </Panel>

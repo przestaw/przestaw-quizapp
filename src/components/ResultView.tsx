@@ -120,7 +120,7 @@ export function ResultView({ result, correct, total, error, onAgain, onClose }: 
           <SectionBar title={result.mistakes.length ? t('result.mistakes', { n: result.mistakes.length }) : t('result.noMistakes')} />
           {result.mistakes.length > 0 && (
             <View style={{ gap: spacing.sm }}>
-              <Button label={showMistakes ? t('result.hideMistakes') : t('result.showMistakes', { n: result.mistakes.length })} variant="tonal" onPress={() => setShowMistakes((s) => !s)} />
+              <Button label={showMistakes ? t('result.hideMistakes') : t('result.showMistakes', { n: result.mistakes.length })} variant="outline" onPress={() => setShowMistakes((s) => !s)} />
               {showMistakes &&
                 result.mistakes.map(({ question }) => (
                   <Panel key={question.id} style={{ gap: 6, borderColor: colors.errorBorder }}>
@@ -142,7 +142,7 @@ export function ResultView({ result, correct, total, error, onAgain, onClose }: 
 
       <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
         <Button label={t('quiz.again')} onPress={onAgain} />
-        <Button label={t('quiz.finish')} variant="text" onPress={onClose} />
+        <Button label={t('quiz.finish')} variant="secondary" onPress={onClose} />
       </View>
     </ScrollView>
   );
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   question: { color: colors.text, fontSize: font.sm, fontWeight: '700', lineHeight: 20 },
   dim: { color: colors.textDim, fontSize: font.xs, lineHeight: 17 },
   err: { color: colors.errorBorder, padding: spacing.sm },
-  track: { height: 10, backgroundColor: colors.border, borderRadius: radius, overflow: 'hidden' },
+  track: { height: 10, backgroundColor: colors.border, borderRadius: radius.pill, overflow: 'hidden' },
   fill: { height: 10 },
   levelUp: { color: colors.gold, fontSize: font.md, fontWeight: '800' },
 });

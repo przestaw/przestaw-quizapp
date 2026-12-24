@@ -1,6 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cancelAudioScope, playUiEvent, type AudioScope } from '../../audio/player';
 import { completionSounds } from '../../audio/policy';
 import { DbImage } from '../../components/DbImage';
@@ -60,6 +61,7 @@ const fmtTime = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).pad
 function QuizSession({ id, onAbandon, onAgain }: { id: string; onAbandon: () => void; onAgain: () => void }) {
   const t = useT();
   const navigation = useNavigation();
+  const { bottom } = useSafeAreaInsets();
   const { instantAnswer } = useSettings();
   const accent = useAccent();
   const opening = useRef<Promise<Session> | null>(null);
@@ -183,7 +185,7 @@ function QuizSession({ id, onAbandon, onAgain }: { id: string; onAbandon: () => 
   useEffect(finish, [finish]);
 
   if (error) return <Text style={styles.err}>{error}</Text>;
-  if (!session) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.line} />;
+  if (!session) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.accentText} />;
 
   if (total === 0) {
     return (
@@ -199,7 +201,7 @@ function QuizSession({ id, onAbandon, onAgain }: { id: string; onAbandon: () => 
         {actionError !== null ? <>
           <Text style={styles.err}>{actionError}</Text>
           <Button label={t('quiz.again')} onPress={finish} />
-        </> : <ActivityIndicator color={accent.line} />}
+        </> : <ActivityIndicator color={accent.accentText} />}
       </View>
     );
     return (
@@ -215,7 +217,7 @@ function QuizSession({ id, onAbandon, onAgain }: { id: string; onAbandon: () => 
   }
 
   if (isExam) {
-    if (!queue) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.line} />;
+    if (!queue) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.accentText} />;
     return (
       <ExamView
         session={session}
@@ -286,7 +288,7 @@ function QuizSession({ id, onAbandon, onAgain }: { id: string; onAbandon: () => 
   return (
     <View style={{ flex: 1 }}>
       <View style={styles.progressRow}>
-        <Text style={styles.dim} numberOfLines={1}>
+        <Text style={[styles.dim, { flexShrink: 1 }]} numberOfLines={1}>
           {session.title}
         </Text>
         <Text style={styles.dim}>
@@ -295,7 +297,7 @@ function QuizSession({ id, onAbandon, onAgain }: { id: string; onAbandon: () => 
         </Text>
       </View>
       <View style={styles.track}>
-        <View style={[styles.fill, { width: `${((index + (checked && !isExam ? 1 : 0)) / total) * 100}%` }]} />
+        <View style={[styles.fill, { backgroundColor: accent.line, width: `${((index + (checked && !isExam ? 1 : 0)) / total) * 100}%` }]} />
       </View>
 
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}>
@@ -307,6 +309,9 @@ function QuizSession({ id, onAbandon, onAgain }: { id: string; onAbandon: () => 
         {q.options.map((o, i) => (
           <OptionCard key={o.id} option={o} index={i} selected={selected.includes(o.id)} checked={checked} onPress={() => toggle(o.id)} />
         ))}
+        {checked && q.options.map((o, i) => o.feedback && (selected.includes(o.id) || o.correct) ? (
+          <Text key={o.id} style={styles.feedback}>{String.fromCharCode(65 + i)}. {o.feedback}</Text>
+        ) : null)}
 
         {checked && !isExam && (
           <>
@@ -337,11 +342,11 @@ function QuizSession({ id, onAbandon, onAgain }: { id: string; onAbandon: () => 
       </ScrollView>
 
       {actionError !== null && <Text style={styles.err}>{actionError}</Text>}
-      {saving ? <ActivityIndicator color={accent.line} /> : (checked || !auto || canRevealAnswer(session.kind) || actionError !== null) && (
-        <View style={[styles.footer, !checked && canRevealAnswer(session.kind) && styles.footerSplit]}>
+      {saving ? <ActivityIndicator color={accent.accentText} /> : (checked || !auto || canRevealAnswer(session.kind) || actionError !== null) && (
+        <View style={[styles.footer, { paddingBottom: Math.max(spacing.lg, bottom + spacing.sm) }, !checked && canRevealAnswer(session.kind) && styles.footerSplit]}>
           {!checked && canRevealAnswer(session.kind) && (
             <View style={{ flex: 1 }}>
-              <Button label={t('quiz.showAnswer')} variant="text" icon="eye-outline" onPress={reveal} />
+              <Button label={t('quiz.showAnswer')} variant="secondary" icon="eye-outline" onPress={reveal} />
             </View>
           )}
           <View style={!checked && canRevealAnswer(session.kind) ? { flex: 1 } : undefined}>
@@ -368,6 +373,8 @@ function ExamView({ session, queue, left, onUpdate, onFinish }: {
 }) {
   const t = useT();
   const total = session.questions.length;
+  const { bottom } = useSafeAreaInsets();
+  const accent = useAccent();
   const qid = examQueue.current(queue);
   const q = session.questions.find((x) => x.id === qid)!;
   const selected = examQueue.selected(queue);
@@ -400,7 +407,7 @@ function ExamView({ session, queue, left, onUpdate, onFinish }: {
         </View>
       </View>
       <View style={styles.track}>
-        <View style={[styles.fill, { width: `${(answered / total) * 100}%` }]} />
+        <View style={[styles.fill, { backgroundColor: accent.line, width: `${(answered / total) * 100}%` }]} />
       </View>
 
       <ScrollView key={q.id} contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}>
@@ -413,9 +420,9 @@ function ExamView({ session, queue, left, onUpdate, onFinish }: {
         ))}
       </ScrollView>
 
-      <View style={[styles.footer, styles.footerSplit, { gap: spacing.sm }]}>
+      <View style={[styles.footer, styles.footerSplit, { paddingBottom: Math.max(spacing.lg, bottom + spacing.sm) }]}>
         <View style={{ flex: 1 }}>
-          <Button label={t('exam.back')} variant="text" onPress={() => onUpdate(examQueue.back)} disabled={examQueue.position(queue) === 0} />
+          <Button label={t('exam.back')} variant="outline" onPress={() => onUpdate(examQueue.back)} disabled={examQueue.position(queue) === 0} />
         </View>
         <View style={{ flex: 1.3 }}>
           {last ? <Button label={t('exam.finish')} onPress={finish} /> : <Button label={t('quiz.next')} onPress={() => onUpdate(examQueue.next)} />}
@@ -429,18 +436,19 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   err: { color: colors.errorBorder, padding: spacing.lg },
   big: { color: colors.text, fontSize: 56, fontWeight: '800' },
-  dim: { color: colors.textDim, fontSize: font.xs, letterSpacing: 0.5 },
+  dim: { color: colors.textDim, fontSize: font.xs, letterSpacing: 0.5, fontVariant: ['tabular-nums'] },
   xp: { color: colors.successBorder, fontSize: font.lg, fontWeight: '800' },
   levelUp: { color: colors.gold, fontSize: font.md, fontWeight: '800' },
   text: { color: colors.text, fontSize: font.sm, lineHeight: 20 },
   label: { fontSize: font.xs, fontWeight: '800', letterSpacing: 1.2, marginBottom: 4 },
   progressRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.md },
   track: { height: 3, backgroundColor: colors.border, marginTop: spacing.sm },
-  fill: { height: 3, backgroundColor: colors.success },
+  fill: { height: 3 },
   question: { color: colors.text, fontSize: font.lg, fontWeight: '700', lineHeight: 26 },
   hint: { color: colors.textDim, fontSize: font.sm, fontStyle: 'italic' },
+  feedback: { color: colors.textDim, fontSize: font.sm, lineHeight: 20 },
   verdict: { fontSize: font.md, fontWeight: '800' },
   next: { color: colors.textDim, fontSize: font.xs },
   footer: { padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg },
-  footerSplit: { flexDirection: 'row', alignItems: 'center' },
+  footerSplit: { flexDirection: 'row', gap: spacing.sm },
 });

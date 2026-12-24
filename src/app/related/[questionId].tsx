@@ -32,7 +32,7 @@ export default function RelatedTheoryScreen() {
   }, [cards.length, index, navigation, t]);
 
   if (error) return <Text style={styles.err}>{error}</Text>;
-  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.line} />;
+  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.accentText} />;
   if (cards.length === 0) return <Text style={styles.err}>{t('theory.empty')}</Text>;
   const card = cards[Math.min(index, cards.length - 1)];
 

@@ -4,11 +4,6 @@ type Rgb = [number, number, number];
 const parse = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
 const toHex = (c: Rgb) => `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`;
 
-export const withAlpha = (hex: string, alpha: number) => {
-  const [r, g, b] = parse(hex);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-};
-
 /** Mieszanie z kolorem `to` w proporcji `t` (0 = hex, 1 = to). */
 export const mix = (hex: string, to: string, t: number) => {
   const a = parse(hex);
@@ -25,6 +20,15 @@ const lum = (hex: string) => {
 };
 
 export const contrastWithWhite = (hex: string) => 1.05 / (lum(hex) + 0.05);
+
+export function lightenForDarkBackground(hex: string, background: string): string {
+  const threshold = 4.5 * (lum(background) + 0.05);
+  let color = hex;
+  for (let i = 1; i <= 100 && lum(color) + 0.05 < threshold; i++) {
+    color = mix(hex, '#FFFFFF', i / 100);
+  }
+  return color;
+}
 
 /** Przyciemnia kolor, aż biały tekst na nim ma kontrast >= `min`. */
 export function darkenForWhiteText(hex: string, min = 4.5): string {

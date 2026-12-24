@@ -38,9 +38,9 @@ export function CoachCard({ view, hasCourses, onReview, onChallenge, onCourses }
           : { label: t('home.pickCourse'), onPress: onCourses };
 
   return (
-    <View style={[styles.card, { backgroundColor: accent.bar, borderLeftColor: accent.line }]}>
+    <View style={[styles.card, { backgroundColor: accent.bar }]}>
       <View style={{ flex: 1, gap: spacing.sm }}>
-        <Text style={[styles.title, { color: accent.line }]}>{t('coach.title')}</Text>
+        <Text style={[styles.title, { color: accent.accentText }]}>{t('coach.title')}</Text>
         <Text style={styles.text}>{t(key, view.params)}</Text>
         {sub && <Text style={styles.sub}>{sub}</Text>}
         {cta && <Button label={cta.label} onPress={cta.onPress} />}
@@ -51,8 +51,8 @@ export function CoachCard({ view, hasCourses, onReview, onChallenge, onCourses }
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius, borderLeftWidth: 4, marginBottom: spacing.lg },
-  title: { fontSize: font.xs, fontWeight: '800', letterSpacing: 1.5 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm, paddingTop: spacing.md, borderRadius: radius.insetCard, borderWidth: 1, borderColor: colors.border, marginBottom: spacing.lg },
+  title: { fontFamily: 'monospace', fontSize: font.xs, fontWeight: '700', letterSpacing: 1 },
   text: { color: colors.text, fontSize: font.md, fontWeight: '600', lineHeight: 22 },
   sub: { color: colors.textDim, fontSize: font.sm, lineHeight: 19, marginTop: -spacing.xs },
 });

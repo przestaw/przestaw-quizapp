@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import { darkenForWhiteText, mix, withAlpha } from '../theme/color';
+import { ACCENTS, type AccentId, type AccentTokens } from '../theme/accents';
 import { clearSettings, getAllSettings, initUserDb, saveSettings } from '../user/repo';
+
+export { ACCENTS, accentTokens, type AccentId, type AccentTokens } from '../theme/accents';
 
 // Ustawienia aplikacji. Trwały zapis: tabela `settings` w user.db (USER_DB_CONTRACT.md §9). Odczyt synchroniczny z pamięci.
 
@@ -18,18 +20,6 @@ export const LESSON_SIZES = [15, 30, 45, 60] as const;
 export const CHALLENGE_SIZES = [5, 10, 15, 20, 30] as const;
 /** Cel dzienny: liczba RÓŻNYCH rodzajów ćwiczeń (lekcja, wyzwanie, powtórka) do wykonania danego dnia. */
 export const DAILY_GOALS = [1, 2, 3] as const;
-
-/** Predefiniowane kolory belek sekcji (tło + linia akcentu). */
-export const ACCENTS = [
-  { id: 'steel', bar: '#1C3A4B', line: '#4F8FB0' },
-  { id: 'violet', bar: '#2B2158', line: '#7950F2' },
-  { id: 'green', bar: '#14342A', line: '#3FB68B' },
-  { id: 'teal', bar: '#103A3F', line: '#2CB5C0' },
-  { id: 'amber', bar: '#3D2E0E', line: '#F59F00' },
-  { id: 'red', bar: '#43191C', line: '#E5484D' },
-  { id: 'graphite', bar: '#26262F', line: '#8A8A9A' },
-] as const;
-export type AccentId = (typeof ACCENTS)[number]['id'];
 
 export type Settings = {
   lang: Lang;
@@ -103,20 +93,8 @@ export function useSettings(): Settings {
   );
 }
 
-/** Wszystkie kolory akcentu pochodzą z `line`; jedyne źródło dla przycisków, belek i zaznaczeń. */
-export function accentTokens(a: (typeof ACCENTS)[number]) {
-  return {
-    ...a,
-    fill: darkenForWhiteText(a.line), // tło przycisku głównego (biały tekst o kontraście >= 4.5)
-    tint: withAlpha(a.line, 0.16), // tło przycisku tonalnego
-    section: withAlpha(a.line, 0.22), // tło belki sekcji (na powierzchni ekranu)
-    light: mix(a.line, '#FFFFFF', 0.35), // tekst na tle tonalnym
-  };
-}
-export type AccentTokens = ReturnType<typeof accentTokens>;
-
 /** Hook: kolory wybranego akcentu (nieznany id → pierwszy akcent). */
 export function useAccent(): AccentTokens {
   const { accent } = useSettings();
-  return accentTokens(ACCENTS.find((a) => a.id === accent) ?? ACCENTS[0]);
+  return ACCENTS.find((a) => a.id === accent) ?? ACCENTS[0];
 }

@@ -1,0 +1,3 @@
+[submodule "theme/zensical_przestaw"]
+	path = theme/zensical_przestaw
+	url = https://github.com/przestaw/zensical_przestaw.git

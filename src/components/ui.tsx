@@ -20,26 +20,21 @@ export function Badge({ label, tone, style }: { label: string; tone: Tone; style
   return <Text style={[styles.badge, TONES[tone] ?? TONES.neutral, style]}>{label}</Text>;
 }
 
-/** Nagłówek sekcji: półprzezroczysty akcent na powierzchni, bez lewego paska — jeden styl w całej aplikacji. */
 export function SectionBar({ title }: { title: string }) {
   const accent = useAccent();
   return (
-    <View style={[styles.bar, { backgroundColor: accent.section }]}>
-      <Text style={styles.barText}>{title.toUpperCase()}</Text>
+    <View style={styles.bar}>
+      <Text accessibilityRole="header" style={[styles.barText, { color: accent.accentText }]}>{title.toUpperCase()}</Text>
     </View>
   );
 }
 
-type ButtonVariant = 'primary' | 'tonal' | 'text';
+type ButtonVariant = 'accent' | 'outline' | 'secondary';
 
-/**
- * Jedyny przycisk aplikacji. primary = pełny akcent (jedna taka akcja na ekran), tonal = akcent z niską alfą (akcje drugorzędne),
- * text = sam tekst w akcencie (trzeciorzędne). Kolory wyłącznie z wybranego akcentu.
- */
 export function Button({
   label,
   onPress,
-  variant = 'primary',
+  variant = 'accent',
   icon,
   disabled,
 }: {
@@ -50,23 +45,19 @@ export function Button({
   disabled?: boolean;
 }) {
   const accent = useAccent();
-  const bg = variant === 'primary' ? accent.fill : variant === 'tonal' ? accent.tint : 'transparent';
-  const fg = variant === 'primary' ? '#FFFFFF' : accent.light;
+  const bg = variant === 'accent' ? accent.fill : variant === 'outline' ? 'transparent' : colors.panelAlt;
+  const fg = variant === 'accent' ? accent.onFill : variant === 'outline' ? accent.accentText : colors.text;
+  const borderColor = variant === 'outline' ? accent.accentText : variant === 'secondary' ? colors.borderStrong : bg;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [styles.btn, { backgroundColor: bg }, disabled && { opacity: 0.4 }, pressed && !disabled && styles.btnPressed]}
+      style={({ pressed }) => [styles.btn, { backgroundColor: bg, borderColor }, disabled && { opacity: 0.5 }, pressed && !disabled && styles.btnPressed]}
     >
-      {({ pressed }) => (
-        <>
-          {pressed && !disabled && <View pointerEvents="none" style={styles.pressOverlay} />}
-          {icon && <Ionicons name={icon} size={20} color={fg} style={{ marginRight: spacing.sm }} />}
-          <Text style={[styles.btnText, { color: fg }]}>{label}</Text>
-        </>
-      )}
+      {icon && <Ionicons name={icon} size={20} color={fg} style={{ marginRight: spacing.sm, marginLeft: -2 }} />}
+      <Text style={[styles.btnText, { color: fg }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -99,7 +90,7 @@ export function Chips<T extends string | number>({
           <Pressable
             key={String(o.value)}
             onPress={() => onChange(o.value)}
-            style={[styles.chip, active && { backgroundColor: accent.bar, borderColor: accent.line }]}
+            style={[styles.chip, active && { backgroundColor: accent.bar, borderColor: accent.accentText }]}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
           >
@@ -153,48 +144,53 @@ export function Field({ title, desc, children }: { title: string; desc?: string;
 }
 
 const styles = StyleSheet.create({
-  badge: { fontSize: font.xs, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius, overflow: 'hidden' },
+  badge: { fontSize: font.xs, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.badge, overflow: 'hidden' },
   panel: {
     backgroundColor: colors.panel,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radius,
+    borderRadius: radius.card,
     padding: spacing.md,
   },
   bar: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
+    paddingBottom: 6,
+    borderBottomColor: colors.border,
+    borderBottomWidth: 1,
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
-  barText: { color: colors.text, fontSize: font.xs, fontWeight: '700', letterSpacing: 1.2 },
+  barText: { fontFamily: 'monospace', fontSize: font.xs, fontWeight: '700', letterSpacing: 1 },
   btn: {
-    minHeight: 52,
+    flexGrow: 1,
+    minHeight: 48,
+    paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
-    borderRadius: 16,
+    borderWidth: 1,
+    borderRadius: radius.control,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   btnPressed: { transform: [{ scale: 0.98 }] },
-  pressOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,0.12)' },
   btnText: { fontSize: font.md, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
-  statValue: { color: colors.text, fontSize: font.xl, fontWeight: '800' },
-  statLabel: { color: colors.textDim, fontSize: font.xs, marginTop: 2, letterSpacing: 1 },
+  statValue: { color: colors.text, fontSize: font.xl, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'center' },
+  statLabel: { color: colors.textSubtle, fontSize: font.xs, marginTop: 2, letterSpacing: 1, textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
     minWidth: 56,
+    minHeight: 48,
+    justifyContent: 'center',
     paddingVertical: 10,
     paddingHorizontal: spacing.md,
     alignItems: 'center',
-    borderRadius: radius,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.panelAlt,
   },
   chipText: { color: colors.textDim, fontSize: font.md, fontWeight: '700' },
-  swatch: { borderLeftWidth: 4, paddingVertical: 10, paddingHorizontal: spacing.md, borderRadius: radius, borderWidth: 1, borderColor: 'transparent' },
+  swatch: { minHeight: 48, justifyContent: 'center', borderLeftWidth: 4, paddingVertical: 10, paddingHorizontal: spacing.md, borderRadius: radius.control, borderWidth: 1, borderColor: 'transparent' },
   swatchActive: { borderColor: colors.text },
   swatchText: { color: colors.text, fontSize: font.sm, fontWeight: '600' },
   field: { gap: spacing.sm, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },

@@ -41,7 +41,7 @@ export default function Home() {
         <Stat label={t('home.record')} value={stats.bestRun} />
       </View>
       <Text style={styles.legend}>{t('home.statsLegend')}</Text>
-      <Text style={[styles.legend, { color: accent.line }]}>
+      <Text style={[styles.legend, { color: accent.accentText }]}>
         {stats.rankId ? `${t(`rank.${stats.rankId}`)} · ` : ''}
         {t('home.level', { n: stats.level, into: stats.xpIntoLevel, per: stats.xpPerLevel })}
       </Text>
@@ -76,7 +76,7 @@ export default function Home() {
                 <Text style={styles.cardTitle} numberOfLines={1}>
                   {course.title}
                 </Text>
-                <Text style={[styles.meta, { color: accent.line }]}>{t('home.courseProgress', { good: counts.mastered, total: counts.total })}</Text>
+                <Text style={[styles.meta, { color: accent.accentText }]}>{t('home.courseProgress', { good: counts.mastered, total: counts.total })}</Text>
                 <View style={styles.track}>
                   <View style={[styles.fill, { width: `${counts.total ? (counts.mastered / counts.total) * 100 : 0}%` }]} />
                 </View>
@@ -89,16 +89,16 @@ export default function Home() {
 
       <SectionBar title={t('home.quickStart')} />
       <View style={{ gap: spacing.sm }}>
-        {dueCount > 0 && <Button label={t('home.reviewBtn', { n: dueCount })} variant="tonal" icon="refresh" onPress={() => router.push(`/quiz/${REVIEW_ROUTE}`)} />}
+        {dueCount > 0 && <Button label={t('home.reviewBtn', { n: dueCount })} variant="outline" icon="refresh" onPress={() => router.push(`/quiz/${REVIEW_ROUTE}`)} />}
         <Button
           label={t('home.challengeBtn', { n: challengeSize })}
-          variant="tonal"
+          variant="outline"
           icon="flash"
           disabled={!canChallenge}
           onPress={() => router.push(`/quiz/${CHALLENGE_ROUTE}`)}
         />
         {!canChallenge && <Text style={styles.hint}>{t('home.needEnroll')}</Text>}
-        <Button label={t('home.pickCourse')} variant="text" onPress={() => router.push('/courses')} />
+        <Button label={t('home.pickCourse')} variant="secondary" onPress={() => router.push('/courses')} />
       </View>
     </ScrollView>
   );
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   legend: { color: colors.textDim, fontSize: font.xs, marginTop: spacing.sm, lineHeight: 16 },
   track: { height: 6, backgroundColor: colors.border, marginTop: spacing.sm },
   fill: { height: 6, backgroundColor: colors.success },
-  card: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: radius, padding: spacing.md },
+  card: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', backgroundColor: colors.panelAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: spacing.md },
   cardTitle: { color: colors.text, fontSize: font.md, fontWeight: '700' },
   meta: { fontSize: font.xs, marginTop: 2 },
 });

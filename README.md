@@ -5,6 +5,7 @@ to natywna powłoka RN, więc przycisk Run uruchamia aplikację bezpośrednio (n
 Do działania wymagane są `node` i `npm`; JDK 17+ jako Gradle JDK.
 
 ```bash
+git submodule update --init theme/zensical_przestaw
 npm ci --legacy-peer-deps
 npm run check
 ```
@@ -17,6 +18,10 @@ więc Run działa bez Metro. Do szybkiej pracy z hot reload usuń tę linię i u
 - `src/learning/` — sesje nauki, powtórki, egzaminy i statystyki. `src/user/` zapisuje postępy i ustawienia w `user.db`. Nieznana wersja schematu zatrzymuje start bez usuwania danych. Demo nie importuje zapisów AsyncStorage z 0.1.0.
 - `db/demo.json` — neutralne kursy PL i EN. `npm run db:seed` odtwarza wyłącznie demo i jego wersję na schemacie z `db/schema_content.sql` (Python 3.11+ z `sqlite3.serialize`). Do uruchomienia gotowej aplikacji nie trzeba generować bazy.
 - `npm run check` wymaga Node z `node:sqlite` i Pythona 3. Sprawdza m.in. logikę nauki oraz zapytania do bazy testowej i demo.
+
+## Motyw Przestaw
+
+Wzorzec CSS i makiety są w submodule `theme/zensical_przestaw`. Aplikacja korzysta z natywnych stylów `src/theme/`, bez przeglądarki i generatora CSS. `npm run check:logic` sprawdza zgodność z paletą i promieniami CSS oraz kontrast siedmiu akcentów.
 
 ## Jako submoduł
 

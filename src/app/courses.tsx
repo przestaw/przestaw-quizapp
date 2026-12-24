@@ -18,7 +18,7 @@ export default function Courses() {
   const { data, error } = useAsync(getCourseList, [version], { keepPrevious: true });
 
   if (error) return <Text style={styles.err}>{error}</Text>;
-  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.line} />;
+  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.accentText} />;
   const visible = data.filter(({ course }) => lang === 'all' || course.lang === lang);
 
   return (
@@ -42,7 +42,7 @@ export default function Courses() {
           <DbImage imageId={course.iconImageId} fixedSize={56} />
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>{course.title}</Text>
-            <Text style={[styles.meta, { color: accent.line }]}>
+            <Text style={[styles.meta, { color: accent.accentText }]}>
               {t('courses.counts', { m: course.moduleCount, q: course.questionCount })}
               {` · ${course.lang.toUpperCase()}`}
               {enrolled ? ` · ✓ ${t('courses.enrolled')}` : ''}
@@ -61,7 +61,7 @@ export default function Courses() {
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', gap: spacing.md, backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: radius, padding: spacing.md },
+  card: { flexDirection: 'row', gap: spacing.md, backgroundColor: colors.panelAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: spacing.md },
   title: { color: colors.text, fontSize: font.md, fontWeight: '700' },
   meta: { fontSize: font.xs, marginTop: 2 },
   desc: { color: colors.textDim, fontSize: font.xs, marginTop: 4 },

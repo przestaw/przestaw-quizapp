@@ -27,7 +27,7 @@ export function ContentGate({ children }: { children: ReactNode }) {
     <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md }}>
       {state === 'loading' ? (
         <>
-          <ActivityIndicator color={accent.line} size="large" />
+          <ActivityIndicator color={accent.accentText} size="large" />
           <Text style={{ color: colors.textDim, fontSize: font.sm }}>{t('gate.loading')}</Text>
         </>
       ) : (

@@ -145,9 +145,9 @@ function SoundList({ p }: { p: Params }) {
               disabled={row.soundId == null}
               accessibilityRole="button"
               accessibilityLabel={`${t(on ? 'widget.stop' : 'widget.play')}: ${row.label}`}
-              style={[styles.play, { borderColor: accent.line }, on && { backgroundColor: accent.line }]}
+              style={[styles.play, { borderColor: accent.accentText }, on && { backgroundColor: accent.fill }]}
             >
-              <Text style={[styles.playIcon, { color: on ? '#fff' : accent.line }]}>{on ? '■' : '▶'}</Text>
+              <Text style={[styles.playIcon, { color: on ? accent.onFill : accent.accentText }]}>{on ? '■' : '▶'}</Text>
             </Pressable>
             <Pattern pattern={row.pattern} tokens={p.tokens ?? {}} color={colors.text} />
             <Text style={styles.sigLabel}>{row.label}</Text>
@@ -176,7 +176,7 @@ export function TheoryWidget({ kind, params }: { kind: string; params?: Params }
 }
 
 const styles = StyleSheet.create({
-  chart: { backgroundColor: colors.panel, borderRadius: radius, borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: spacing.sm },
+  chart: { backgroundColor: colors.panel, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: spacing.sm },
   chartTitle: { color: colors.text, fontSize: font.sm, fontWeight: '700' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -188,13 +188,13 @@ const styles = StyleSheet.create({
   rangeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rangeValue: { width: 16, textAlign: 'right', color: colors.textDim, fontSize: 11, fontWeight: '600' },
   sectorLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  sectorItem: { width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.panelAlt, borderRadius: radius, padding: 7 },
+  sectorItem: { width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.panelAlt, borderRadius: radius.control, padding: 7 },
   dot: { width: 14, height: 14, borderRadius: 7 },
   sectorName: { color: colors.text, fontSize: 12.5, fontWeight: '700' },
   sectorColor: { color: colors.textDim, fontSize: 10.5, letterSpacing: 0.6 },
   sigRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 },
   sigBorder: { borderTopWidth: 1, borderTopColor: colors.border },
-  play: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  play: { minWidth: 48, minHeight: 48, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   playIcon: { fontSize: 14 },
   pattern: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5, width: 132 },
   tokenLabel: { color: colors.text, fontSize: 10, fontWeight: '600', backgroundColor: colors.panelAlt, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 9 },

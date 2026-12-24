@@ -22,7 +22,7 @@ export default function Theory() {
   const { data, error } = useAsync(getTheory, []);
 
   if (error) return <Text style={styles.err}>{error}</Text>;
-  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.line} />;
+  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.accentText} />;
   if (data.length === 0) return <Text style={styles.note}>{t('theory.empty')}</Text>;
 
   return (
@@ -40,7 +40,7 @@ export default function Theory() {
           {g.iconImageId != null ? <DbImage imageId={g.iconImageId} alt={g.title} fixedSize={56} /> : <View style={styles.iconPlaceholder} />}
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>{g.title}</Text>
-            <Text style={[styles.meta, { color: accent.line }]}>{t('theory.cards', { n: cardCount(g) })}</Text>
+            <Text style={[styles.meta, { color: accent.accentText }]}>{t('theory.cards', { n: cardCount(g) })}</Text>
             {g.description && (
               <Text style={styles.desc} numberOfLines={2}>
                 {g.description}
@@ -55,7 +55,7 @@ export default function Theory() {
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: radius, padding: spacing.md },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.panelAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: spacing.md },
   iconPlaceholder: { width: 56, height: 56 },
   title: { color: colors.text, fontSize: font.md, fontWeight: '700' },
   meta: { fontSize: font.xs, marginTop: 2 },

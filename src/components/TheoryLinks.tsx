@@ -14,7 +14,7 @@ export function SeeInTheory({ questionId }: { questionId: string }) {
   return (
     <Button
       label={t('quiz.seeTheory')}
-      variant="tonal"
+      variant="outline"
       icon="book-outline"
       onPress={() => {
         keepQuizOnBlur();

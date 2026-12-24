@@ -2,6 +2,7 @@ import type { Key } from './pl';
 
 export const en: Record<Key, string> = {
   'nav.start': 'Home',
+  'nav.menu': 'Menu',
   'nav.courses': 'Courses',
   'nav.challenge': 'Challenge',
   'nav.theory': 'Theory',
@@ -110,8 +111,8 @@ export const en: Record<Key, string> = {
   'settings.soundEffectsDesc': 'Startup gong, checked answers, results and level-ups. Effects respect the phone’s silent mode. This setting does not control theory playback.',
   'settings.instantAnswer': 'Answer on tap',
   'settings.instantAnswerDesc': 'In single-choice questions, tapping an option checks it immediately. Off: confirm with the button. Multiple-choice questions always need the button.',
-  'settings.accent': 'Bar colour',
-  'settings.accentDesc': 'Colour of section headers and menu highlight.',
+  'settings.accent': 'Accent colour',
+  'settings.accentDesc': 'Colour of section headings, buttons and highlights.',
   'settings.data': 'Data',
   'settings.dataDesc': 'Questions and charts are stored in the app’s SQLite database.',
   'settings.reset': 'Reset progress',

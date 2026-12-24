@@ -2,7 +2,7 @@
 // Uruchomienie: npm run check:logic   (kompiluje src/user/*.ts tsc-em do katalogu tymczasowego i wykonuje asercje)
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
@@ -15,7 +15,7 @@ try {
   const tsc = spawnSync(
     process.execPath,
     [require.resolve('typescript/bin/tsc'), '--outDir', out, '--module', 'commonjs', '--target', 'es2020', '--strict', '--skipLibCheck', '--ignoreConfig',
-      ...['user/schema', 'user/srs', 'user/xp', 'user/ares', 'user/stats', 'user/summary', 'learning/coach', 'learning/glossary', 'learning/exam', 'learning/options'].map((f) => join(root, 'src', `${f}.ts`))],
+      ...['theme/accents', 'theme/theme', 'user/schema', 'user/srs', 'user/xp', 'user/ares', 'user/stats', 'user/summary', 'learning/coach', 'learning/glossary', 'learning/exam', 'learning/options'].map((f) => join(root, 'src', `${f}.ts`))],
     { encoding: 'utf8' },
   );
   if (tsc.status !== 0) {
@@ -39,6 +39,47 @@ try {
     console.log('  ok  ' + name);
   };
   const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h, 0, 0);
+
+  test('akcenty: kontrast tekstu i obramowań dla wszystkich zapisanych identyfikatorów', () => {
+    const { ACCENTS } = require(join(out, 'theme', 'accents.js'));
+    assert.deepEqual(ACCENTS.map(a => a.id), ['steel', 'violet', 'green', 'teal', 'amber', 'red', 'graphite']);
+    // WCAG 2.2: niezależne obliczenie z końcowych, zaokrąglonych kanałów sRGB.
+    const luminance = hex => {
+      assert.match(hex, /^#[0-9a-f]{6}$/i);
+      const [r, g, b] = hex.slice(1).match(/../g).map(channel => {
+        const s = parseInt(channel, 16) / 255;
+        return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (light, dark) => (luminance(light) + 0.05) / (luminance(dark) + 0.05);
+    for (const { id, bar, line, accentText, fill, onFill } of ACCENTS) {
+      assert.equal(onFill.toLowerCase(), '#ffffff', id);
+      assert.ok(contrast(onFill, fill) >= 4.5, `${id}: przycisk`);
+      for (const bg of ['#161616', bar]) {
+        assert.ok(contrast(accentText, bg) >= 4.5, `${id}: tekst na ${bg}`);
+      }
+      if (contrast(line, bar) >= 4.5) assert.equal(accentText, line, id);
+      for (const other of ACCENTS) {
+        assert.ok(contrast(accentText, other.bar) >= 3, `${id}: obramowanie na ${other.id}`);
+      }
+    }
+  });
+
+  test('motyw RN: kolory i promienie zgodne z przestaw.css', () => {
+    const { colors, radius } = require(join(out, 'theme', 'theme.js'));
+    const css = readFileSync(join(root, 'theme/zensical_przestaw/overrides/assets/przestaw/przestaw.css'), 'utf8');
+    const properties = css.matchAll(/--px-([\w-]+):\s*([^;]+);/g);
+    const tokens = Object.fromEntries(Array.from(properties, ([, name, value]) => [name, value.trim().toLowerCase()]));
+    const names = {
+      bg: 'bg', panel: 'bg-raised', panelAlt: 'bg-card', text: 'fg', textDim: 'fg-muted',
+      textSubtle: 'fg-subtle', border: 'line', borderStrong: 'line-strong',
+    };
+    for (const [key, name] of Object.entries(names)) assert.equal(colors[key].toLowerCase(), tokens[name], key);
+    assert.equal(`${radius.card}px`, tokens.radius);
+    assert.equal(`${radius.control}px`, tokens['radius-btn']);
+    assert.equal(`${radius.pill}px`, tokens['radius-pill']);
+  });
 
   test('user.db: aktualizacja zachowuje XP, passę i zapis na kurs, nie resetuje nieznanej wersji', () => {
     const { migrationSql } = require(join(out, 'user', 'schema.js'));

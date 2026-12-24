@@ -1,6 +1,7 @@
 export const pl = {
   // nawigacja
   'nav.start': 'Start',
+  'nav.menu': 'Menu',
   'nav.courses': 'Kursy',
   'nav.challenge': 'Wyzwania',
   'nav.theory': 'Teoria',

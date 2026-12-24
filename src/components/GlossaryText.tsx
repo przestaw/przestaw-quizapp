@@ -42,7 +42,7 @@ export function GlossaryText({ text, lang, suppress = [], revealed, style }: Pro
       <Modal visible={open !== null} transparent animationType="fade" onRequestClose={() => setOpen(null)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(null)} accessibilityLabel={t('theory.close')}>
           <View style={[styles.bubble, { borderColor: accent.line }]}>
-            <Text style={[styles.label, { color: accent.line }]}>{t('glossary.label')}</Text>
+            <Text style={[styles.label, { color: accent.accentText }]}>{t('glossary.label')}</Text>
             <Text style={styles.termTitle}>{open ? open.term.charAt(0).toUpperCase() + open.term.slice(1) : ''}</Text>
             <Text style={styles.definition}>{open?.definition}</Text>
           </View>
@@ -55,7 +55,7 @@ export function GlossaryText({ text, lang, suppress = [], revealed, style }: Pro
 const styles = StyleSheet.create({
   term: { textDecorationLine: 'underline', textDecorationStyle: 'dotted' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: spacing.xl },
-  bubble: { backgroundColor: colors.panel, borderWidth: 1, borderRadius: radius, padding: spacing.lg, gap: spacing.sm },
+  bubble: { backgroundColor: colors.panel, borderWidth: 1, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
   label: { fontSize: font.xs, fontWeight: '800', letterSpacing: 1.5 },
   termTitle: { color: colors.text, fontSize: font.lg, fontWeight: '800' },
   definition: { color: colors.text, fontSize: font.md, lineHeight: 22 },

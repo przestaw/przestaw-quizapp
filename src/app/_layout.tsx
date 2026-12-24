@@ -9,7 +9,7 @@ import { AudioEffects } from '../audio/AudioEffects';
 import { Key, useT } from '../i18n';
 import { guardedLeave } from '../lib/leaveGuard';
 import { useAccent } from '../lib/settings';
-import { colors, font, spacing } from '@quiz/theme';
+import { colors, font, radius, spacing } from '@quiz/theme';
 
 const items: { name: string; label: Key; icon: keyof typeof Ionicons.glyphMap }[] = [
   { name: 'index', label: 'nav.start', icon: 'home-outline' },
@@ -49,7 +49,7 @@ function AppDrawer() {
         headerTitleStyle: { fontSize: font.md, fontWeight: '800', letterSpacing: 1 },
         headerLeft: () => null,
         headerRight: () => (
-          <Pressable onPress={() => guardedLeave(() => navigation.toggleDrawer())} hitSlop={12} style={{ paddingHorizontal: spacing.lg }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('nav.menu')} onPress={() => guardedLeave(() => navigation.toggleDrawer())} style={headerButton}>
             <Ionicons name="menu" size={28} color={colors.text} />
           </Pressable>
         ),
@@ -57,7 +57,7 @@ function AppDrawer() {
         drawerActiveTintColor: colors.text,
         drawerInactiveTintColor: colors.textDim,
         drawerActiveBackgroundColor: accent.bar,
-        drawerItemStyle: { borderRadius: 3 },
+        drawerItemStyle: { borderRadius: radius.control },
         drawerLabelStyle: { fontWeight: '700', letterSpacing: 0.5 },
         sceneStyle: { backgroundColor: colors.bg },
       })}
@@ -79,7 +79,7 @@ function AppDrawer() {
           drawerItemStyle: { display: 'none' },
           headerTitle: t('nav.modules').toUpperCase(),
           headerLeft: () => (
-            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/courses'))} hitSlop={12} style={{ paddingHorizontal: spacing.lg }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('exam.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/courses'))} style={headerButton}>
               <Text style={{ color: colors.text, fontSize: 26 }}>‹</Text>
             </Pressable>
           ),
@@ -91,7 +91,7 @@ function AppDrawer() {
           drawerItemStyle: { display: 'none' },
           headerTitle: t('nav.theory').toUpperCase(),
           headerLeft: () => (
-            <Pressable onPress={() => router.replace('/theory')} hitSlop={12} style={{ paddingHorizontal: spacing.lg }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('exam.back')} onPress={() => router.replace('/theory')} style={headerButton}>
               <Text style={{ color: colors.text, fontSize: 26 }}>‹</Text>
             </Pressable>
           ),
@@ -103,7 +103,7 @@ function AppDrawer() {
           drawerItemStyle: { display: 'none' },
           headerTitle: t('nav.theory').toUpperCase(),
           headerLeft: () => (
-            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/theory'))} hitSlop={12} style={{ paddingHorizontal: spacing.lg }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('exam.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/theory'))} style={headerButton}>
               <Text style={{ color: colors.text, fontSize: 26 }}>‹</Text>
             </Pressable>
           ),
@@ -115,7 +115,7 @@ function AppDrawer() {
           drawerItemStyle: { display: 'none' },
           headerTitle: t('nav.theory').toUpperCase(),
           headerLeft: () => (
-            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={12} style={{ paddingHorizontal: spacing.lg }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('exam.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={headerButton}>
               <Text style={{ color: colors.text, fontSize: 26 }}>‹</Text>
             </Pressable>
           ),
@@ -128,7 +128,7 @@ function AppDrawer() {
           swipeEnabled: false,
           headerTitle: t('nav.lesson').toUpperCase(),
           headerLeft: () => (
-            <Pressable onPress={() => guardedLeave(() => (router.canGoBack() ? router.back() : router.replace('/')))} hitSlop={12} style={{ paddingHorizontal: spacing.lg }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('theory.close')} onPress={() => guardedLeave(() => (router.canGoBack() ? router.back() : router.replace('/')))} style={headerButton}>
               <Text style={{ color: colors.text, fontSize: 22 }}>✕</Text>
             </Pressable>
           ),
@@ -137,3 +137,5 @@ function AppDrawer() {
     </Drawer>
   );
 }
+
+const headerButton = { minHeight: 48, minWidth: 48, paddingHorizontal: spacing.lg, justifyContent: 'center', alignItems: 'center' } as const;

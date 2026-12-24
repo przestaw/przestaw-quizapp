@@ -4,6 +4,11 @@ Historia wydań, od najnowszego. Każdy wpis odpowiada kamieniowi przepisanej hi
 
 ---
 
+## v0.3.0 (2026-12-24) — motyw Przestaw
+
+- Ciemne powierzchnie, nagłówki monospace, zróżnicowane narożniki i trzy warianty przycisków.
+- Jeden wybrany akcent steruje wyróżnieniami, kolorem tekstu i wypełnieniem przycisków.
+
 ## v0.2.1 (2026-12-24) — stabilizacja
 
 - Egzamin zapisuje odpowiedzi i wynik w jednej transakcji. Błąd zapisu pozwala ponowić operację bez podwójnego XP.

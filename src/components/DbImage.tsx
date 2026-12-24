@@ -47,8 +47,8 @@ export function DbImage({ imageId, alt, style, maxHeight = 320, fixedSize }: Pro
 }
 
 const styles = StyleSheet.create({
-  box: { backgroundColor: colors.panelAlt, borderRadius: radius, borderWidth: 1, borderColor: colors.border },
-  img: { backgroundColor: '#fff', borderRadius: radius },
+  box: { backgroundColor: colors.panelAlt, borderRadius: radius.control, borderWidth: 1, borderColor: colors.border },
+  img: { backgroundColor: '#fff', borderRadius: radius.control },
   center: { alignItems: 'center', justifyContent: 'center' },
   missing: { color: colors.textDim, fontSize: 12 },
 });

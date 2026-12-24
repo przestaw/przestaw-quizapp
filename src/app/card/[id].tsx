@@ -27,7 +27,7 @@ export default function TheoryCardScreen() {
   }, [group, card, index, cards.length, navigation]);
 
   if (error) return <Text style={styles.err}>{error}</Text>;
-  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.line} />;
+  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.accentText} />;
   if (!card) return <Text style={styles.err}>{t('theory.empty')}</Text>;
 
   return (

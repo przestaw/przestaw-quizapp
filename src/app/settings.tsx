@@ -84,7 +84,7 @@ export default function Settings() {
         <Text style={styles.small}>{t('settings.resetProgressDesc')}</Text>
         <Button
           label={t('settings.reset')}
-          variant="tonal"
+          variant="secondary"
           onPress={() =>
             Alert.alert(tNow('settings.resetTitle'), tNow('settings.resetBody'), [
               { text: tNow('settings.cancel'), style: 'cancel' },
@@ -93,7 +93,7 @@ export default function Settings() {
           }
         />
         <Text style={styles.small}>{t('settings.resetSettingsDesc')}</Text>
-        <Button label={t('settings.resetSettings')} variant="tonal" onPress={() => resetSettings()} />
+        <Button label={t('settings.resetSettings')} variant="secondary" onPress={() => resetSettings()} />
       </Panel>
 
       <SectionBar title={t('settings.about')} />

@@ -25,7 +25,7 @@ export default function TheorySection() {
   }, [group, navigation]);
 
   if (error) return <Text style={styles.err}>{error}</Text>;
-  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.line} />;
+  if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.accentText} />;
   if (!group) return <Text style={styles.err}>{t('theory.empty')}</Text>;
   const cards = flattenCards(group);
   const o = group.options;
@@ -54,7 +54,7 @@ export default function TheorySection() {
             <Text style={styles.title}>
               {index + 1}. {item.figure.title}
             </Text>
-            <Text style={[styles.meta, { color: accent.line }]}>{cardListMeta(item)}</Text>
+            <Text style={[styles.meta, { color: accent.accentText }]}>{cardListMeta(item)}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.textDim} />
         </Pressable>
@@ -66,9 +66,9 @@ export default function TheorySection() {
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   note: { color: colors.textDim, fontSize: font.xs, lineHeight: 17 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: radius, padding: spacing.md },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.panelAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: spacing.md },
   title: { color: colors.text, fontSize: font.md, fontWeight: '700' },
   meta: { fontSize: font.xs, marginTop: 2 },
-  thumb: { borderRadius: radius },
+  thumb: { borderRadius: radius.control },
   err: { color: colors.errorBorder, padding: spacing.lg },
 });

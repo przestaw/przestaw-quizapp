@@ -15,10 +15,11 @@ import { Badge, Button, Panel } from './ui';
 /** Stopka Poprzedni | Następny nad listą `count` pozycji. */
 export function PagerFooter({ index, count, onGo }: { index: number; count: number; onGo: (i: number) => void }) {
   const t = useT();
+  const { bottom } = useSafeAreaInsets();
   return (
-    <View style={styles.footer}>
+    <View style={[styles.footer, { paddingBottom: Math.max(spacing.lg, bottom + spacing.sm) }]}>
       <View style={{ flex: 1 }}>
-        <Button label={t('pager.prev')} variant="tonal" icon="chevron-back" disabled={index === 0} onPress={() => onGo(index - 1)} />
+        <Button label={t('pager.prev')} variant="outline" icon="chevron-back" disabled={index === 0} onPress={() => onGo(index - 1)} />
       </View>
       <View style={{ flex: 1 }}>
         <Button label={t('pager.next')} icon="chevron-forward" disabled={index === count - 1} onPress={() => onGo(index + 1)} />
@@ -78,10 +79,10 @@ export function CardView({ figure: f, section, options = {} }: { figure: TheoryF
           <Text style={styles.meta}>{b.placeholder}</Text>
         </Panel>
       ) : null}
-      {b.heading ? <Text style={[styles.label, { color: accent.line }]}>{b.heading.toUpperCase()}</Text> : null}
+      {b.heading ? <Text style={[styles.label, { color: accent.accentText }]}>{b.heading.toUpperCase()}</Text> : null}
       {b.text ? <Text style={b.muted ? styles.meta : textStyle}>{b.text}</Text> : null}
       {b.imageId != null ? image(b.imageId, b.caption, b.maxHeight) : null}
-      {b.steps?.length ? <Steps steps={b.steps} color={accent.line} maxHeight={b.maxHeight} gap={nested ? spacing.sm : spacing.md} /> : null}
+      {b.steps?.length ? <Steps steps={b.steps} color={accent.accentText} maxHeight={b.maxHeight} gap={nested ? spacing.sm : spacing.md} /> : null}
       {b.bullets?.length ? (
         <View style={{ gap: spacing.md }}>
           {b.bullets.map((m, i) => (
@@ -139,7 +140,7 @@ export function CardView({ figure: f, section, options = {} }: { figure: TheoryF
           {f.subtitle ? <Text style={styles.meta}>{f.subtitle}</Text> : null}
           {f.tag ? <Badge label={f.tag.label} tone={f.tag.tone} style={styles.tag} /> : null}
           {options.cardSection !== false && (
-            <Text style={[styles.meta, { color: accent.line }]}>
+            <Text style={[styles.meta, { color: accent.accentText }]}>
               {section}
               {f.ruleRef ? ` · ${f.ruleRef}` : ''}
             </Text>
@@ -188,5 +189,5 @@ const styles = StyleSheet.create({
   panelTitle: { color: colors.text, fontSize: font.md, fontWeight: '700' },
   placeholder: { alignItems: 'center', paddingVertical: spacing.xl },
   footer: { flexDirection: 'row', gap: spacing.sm, padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg },
-  modalHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border, borderRadius: radius },
+  modalHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border, borderRadius: radius.card },
 });
