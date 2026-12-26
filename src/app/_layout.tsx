@@ -5,18 +5,22 @@ import { StatusBar } from 'expo-status-bar';
 import { Pressable, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ContentGate } from '../components/ContentGate';
+import { headerButton, useDrawerOptions } from '../components/drawerOptions';
 import { AudioEffects } from '../audio/AudioEffects';
 import { Key, useT } from '../i18n';
 import { guardedLeave } from '../lib/leaveGuard';
-import { useAccent } from '../lib/settings';
-import { colors, font, radius, spacing } from '@quiz/theme';
+import { surveysEnabled } from '../surveys';
+import { APP_CONFIG } from '@quiz/appConfig';
+import { colors } from '@quiz/theme';
 
-const items: { name: string; label: Key; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { name: 'index', label: 'nav.start', icon: 'home-outline' },
-  { name: 'courses', label: 'nav.courses', icon: 'book-outline' },
-  { name: 'practice', label: 'nav.challenge', icon: 'flash-outline' },
-  { name: 'theory', label: 'nav.theory', icon: 'map-outline' },
-  { name: 'settings', label: 'nav.settings', icon: 'settings-outline' },
+// Wyłączone pozycje zostają zadeklarowane i ukryte: drawer pokazuje każdą niezadeklarowaną trasę.
+const items: { name: string; label: Key; icon: keyof typeof Ionicons.glyphMap; enabled: boolean }[] = [
+  { name: 'index', label: 'nav.start', icon: 'home-outline', enabled: APP_CONFIG.learning },
+  { name: 'courses', label: 'nav.courses', icon: 'book-outline', enabled: APP_CONFIG.learning },
+  { name: 'practice', label: 'nav.challenge', icon: 'flash-outline', enabled: APP_CONFIG.learning },
+  { name: 'theory', label: 'nav.theory', icon: 'map-outline', enabled: APP_CONFIG.learning },
+  { name: 'surveys', label: 'nav.surveys', icon: 'clipboard-outline', enabled: surveysEnabled },
+  { name: 'settings', label: 'nav.settings', icon: 'settings-outline', enabled: true },
 ];
 
 export default function Layout() {
@@ -24,7 +28,7 @@ export default function Layout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar style="light" />
       <ContentGate>
-        <AudioEffects />
+        {APP_CONFIG.learning && <AudioEffects />}
         <AppDrawer />
       </ContentGate>
     </GestureHandlerRootView>
@@ -33,34 +37,12 @@ export default function Layout() {
 
 function AppDrawer() {
   const t = useT();
-  const accent = useAccent();
+  const screenOptions = useDrawerOptions();
 
   return (
     <Drawer
       backBehavior="history"
-      screenOptions={({ navigation }) => ({
-        drawerPosition: 'right',
-        drawerType: 'front',
-        swipeEdgeWidth: 40,
-        headerTitleAlign: 'left',
-        headerStyle: { backgroundColor: colors.bg, borderBottomWidth: 1, borderBottomColor: colors.border },
-        headerShadowVisible: false,
-        headerTintColor: colors.text,
-        headerTitleStyle: { fontSize: font.md, fontWeight: '800', letterSpacing: 1 },
-        headerLeft: () => null,
-        headerRight: () => (
-          <Pressable accessibilityRole="button" accessibilityLabel={t('nav.menu')} onPress={() => guardedLeave(() => navigation.toggleDrawer())} style={headerButton}>
-            <Ionicons name="menu" size={28} color={colors.text} />
-          </Pressable>
-        ),
-        drawerStyle: { backgroundColor: colors.panel, width: 260, borderLeftWidth: 1, borderLeftColor: colors.border },
-        drawerActiveTintColor: colors.text,
-        drawerInactiveTintColor: colors.textDim,
-        drawerActiveBackgroundColor: accent.bar,
-        drawerItemStyle: { borderRadius: radius.control },
-        drawerLabelStyle: { fontWeight: '700', letterSpacing: 0.5 },
-        sceneStyle: { backgroundColor: colors.bg },
-      })}
+      screenOptions={screenOptions}
     >
       {items.map((i) => (
         <Drawer.Screen
@@ -70,9 +52,23 @@ function AppDrawer() {
             title: t(i.label),
             headerTitle: t(i.label).toUpperCase(),
             drawerIcon: ({ color, size }) => <Ionicons name={i.icon} size={size} color={color} />,
+            ...(i.enabled ? {} : { drawerItemStyle: { display: 'none' } }),
           }}
         />
       ))}
+      <Drawer.Screen
+        name="survey/[id]"
+        options={{
+          drawerItemStyle: { display: 'none' },
+          swipeEnabled: false,
+          headerTitle: t('nav.survey').toUpperCase(),
+          headerLeft: () => (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('surveys.backToList')} onPress={() => router.replace('/surveys')} style={headerButton}>
+              <Text style={{ color: colors.text, fontSize: 22 }}>✕</Text>
+            </Pressable>
+          ),
+        }}
+      />
       <Drawer.Screen
         name="course/[id]"
         options={{
@@ -137,5 +133,3 @@ function AppDrawer() {
     </Drawer>
   );
 }
-
-const headerButton = { minHeight: 48, minWidth: 48, paddingHorizontal: spacing.lg, justifyContent: 'center', alignItems: 'center' } as const;

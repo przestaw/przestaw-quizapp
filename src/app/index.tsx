@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CoachCard } from '../components/CoachCard';
@@ -9,8 +9,14 @@ import { CHALLENGE_ROUTE, getHomeSummary, REVIEW_ROUTE, useUserDataVersion } fro
 import { useAccent, useSettings } from '../lib/settings';
 import { useAsync } from '../lib/useAsync';
 import { colors, font, radius, spacing } from '@quiz/theme';
+import { APP_CONFIG } from '@quiz/appConfig';
 
 export default function Home() {
+  // Bez nauki startem są ankiety (pozycja Start jest wtedy ukryta w menu).
+  return APP_CONFIG.learning ? <LearningHome /> : <Redirect href="/surveys" />;
+}
+
+function LearningHome() {
   const t = useT();
   const accent = useAccent();
   const { challengeSize } = useSettings();

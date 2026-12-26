@@ -37,12 +37,14 @@ export function Button({
   variant = 'accent',
   icon,
   disabled,
+  selected,
 }: {
   label: string;
   onPress: () => void;
   variant?: ButtonVariant;
   icon?: keyof typeof Ionicons.glyphMap;
   disabled?: boolean;
+  selected?: boolean;
 }) {
   const accent = useAccent();
   const bg = variant === 'accent' ? accent.fill : variant === 'outline' ? 'transparent' : colors.panelAlt;
@@ -53,7 +55,7 @@ export function Button({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{ disabled: !!disabled, selected }}
       style={({ pressed }) => [styles.btn, { backgroundColor: bg, borderColor }, disabled && { opacity: 0.5 }, pressed && !disabled && styles.btnPressed]}
     >
       {icon && <Ionicons name={icon} size={20} color={fg} style={{ marginRight: spacing.sm, marginLeft: -2 }} />}
