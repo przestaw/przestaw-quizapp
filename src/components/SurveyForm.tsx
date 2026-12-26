@@ -20,7 +20,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export type FormContext = {
   answers: Answers;
   page: number | null; // null = spis części
-  setPage: (page: number | null) => void;
+  setPage: (page: number | null, itemId?: string) => void;
   approved: boolean;
   dirty: boolean;
   busy: boolean;
@@ -72,7 +72,13 @@ export function SurveyForm(props: Props) {
   const [answers, setAnswers] = useState(record.answers);
   const latest = useRef(record.answers);
   const lastSectionId = useRef(record.lastSectionId);
-  const [page, setPage] = useState<number | null>(() => resumeSection(survey, record));
+  const [page, setPageIndex] = useState<number | null>(() => resumeSection(survey, record));
+  const scroll = useRef<ScrollView>(null);
+  const target = useRef<string | undefined>(undefined);
+  const setPage = (index: number | null, itemId?: string) => {
+    target.current = itemId;
+    setPageIndex(index);
+  };
   const [error, setError] = useState('');
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -202,7 +208,8 @@ export function SurveyForm(props: Props) {
         <View style={styles.track}>
           <View style={[styles.fill, { backgroundColor: accent.line, width: `${((page + 1) / sections.length) * 100}%` }]} />
         </View>
-        <ScrollView key={section.id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xl * 2 }}>
+        <ScrollView key={section.id} ref={scroll} onTouchStart={() => { target.current = undefined; }}
+          keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xl * 2 }}>
           {scrollTop?.(ctx)}
           <Text style={styles.title}>{section.title}</Text>
           {section.items
@@ -213,10 +220,13 @@ export function SurveyForm(props: Props) {
                 onItemChange?.(i, ctx);
               };
               const field = <SurveyItem key={i.id} item={i} answers={answers} onChange={onChange} />;
-              if (!itemExtra) return field;
+              if (!itemExtra && target.current !== i.id) return field;
               return (
-                <View key={i.id} style={{ gap: spacing.sm }}>
-                  {itemExtra(i, ctx)}
+                <View key={i.id} style={{ gap: spacing.sm }} onLayout={target.current === i.id ? (event) => {
+                  // Wczytywane wycinki skanu mogą przesunąć pytanie, zanim użytkownik zacznie przewijać.
+                  if (target.current === i.id) scroll.current?.scrollTo({ y: event.nativeEvent.layout.y - spacing.sm, animated: false });
+                } : undefined}>
+                  {itemExtra?.(i, ctx)}
                   {field}
                 </View>
               );

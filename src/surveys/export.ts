@@ -52,9 +52,20 @@ export function rowLabel(survey:Survey, r:{id:string;answers:Answers}) {
 
 /** Odpowiedzi potrzebne do brakujących wyników skal, jako „część / pytanie”. Brak w podskali jest też brakiem skali. */
 export function missingForScores(s:Survey, answers:Answers) {
-  const where = new Map(s.sections.flatMap(sec=>sec.items.map(i=>[i.id,{section:sec.id,text:`${sec.title} / ${i.text}`}])));
-  return Object.entries(scoreDetails(s,answers)).filter(([,d])=>d.value===null && d.subscale===undefined)
-    .map(([name,d])=>({name,missing:d.missing.map(k=>({id:k,...where.get(k)!}))}));
+  const where = new Map(s.sections.flatMap(sec=>sec.items.map((item,index)=>[item.id,{sec,item,index}] as const)));
+  const describe = (id:string) => {
+    const {sec,item,index}=where.get(id)!;
+    const repeated=sec.items.some(other=>other.id!==id && other.text===item.text);
+    const parts=[`${s.sections.indexOf(sec)+1}. ${sec.title}`];
+    if (repeated) {
+      const parent=item.showIf ? where.get(item.showIf.id)?.item : sec.items.slice(0,index).reverse().find(q=>q.type==='note' || q.type==='heading');
+      if (parent) parts.push(parent.text);
+      parts.push(`poz. ${index+1}`);
+    }
+    return {id,section:sec.id,text:[...parts,item.text].join(' / ')};
+  };
+  return Object.entries(scoreDetails(s,answers)).filter(([,d])=>d.missing.length>0 && d.subscale===undefined)
+    .map(([name,d])=>({name,missing:d.missing.map(describe)}));
 }
 
 /** Jedna linia na pominiętą ankietę; szczegóły są w podsumowaniu ankiety. */
