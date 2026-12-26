@@ -74,6 +74,7 @@ export const pl = {
   'quiz.finish': 'Zakończ',
   'quiz.correct': 'Dobrze!',
   'quiz.incorrect': 'Błędna odpowiedź',
+  'quiz.missed': 'Poprawna, niezaznaczona',
   'quiz.explanation': 'WYJAŚNIENIE',
   'quiz.memoryAid': 'PODPOWIEDŹ',
   'quiz.seeTheory': 'Zobacz w teorii',

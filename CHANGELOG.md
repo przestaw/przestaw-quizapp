@@ -4,6 +4,13 @@ Historia wydań, od najnowszego. Każdy wpis odpowiada kamieniowi przepisanej hi
 
 ---
 
+## v0.3.1 (2026-12-26) — poprawki lekcji
+
+- Poprawna odpowiedź, której nie zaznaczono, ma zieloną obwódkę i opis „Poprawna, niezaznaczona”, bez wypełnienia i bez ✓. Czytnik ekranu nie nazywa jej już trafioną.
+- Następne pytanie w lekcji zaczyna się od góry ekranu.
+- Pytanie bez wyjaśnienia i ilustracji nie pokazuje pustej karty „WYJAŚNIENIE”.
+- Przy odpowiedzi po dotknięciu „Pokaż odpowiedź” zajmuje całą szerokość stopki.
+
 ## v0.3.0 (2026-12-24) — motyw Przestaw
 
 - Ciemne powierzchnie, nagłówki monospace, zróżnicowane narożniki i trzy warianty przycisków.

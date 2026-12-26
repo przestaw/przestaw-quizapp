@@ -72,6 +72,7 @@ export const en: Record<Key, string> = {
   'quiz.finish': 'Finish',
   'quiz.correct': 'Correct!',
   'quiz.incorrect': 'Incorrect',
+  'quiz.missed': 'Correct, not selected',
   'quiz.explanation': 'EXPLANATION',
   'quiz.memoryAid': 'MEMORY AID',
   'quiz.seeTheory': 'See in theory',

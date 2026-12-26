@@ -233,6 +233,9 @@ function QuizSession({ id, onAbandon, onAgain }: { id: string; onAbandon: () => 
   const ok = checked && isCorrect(q, selected);
   // Odpowiedź po dotknięciu dotyczy tylko pytań jednokrotnego wyboru.
   const auto = instantAnswer && !q.multi && !isExam;
+  const showReveal = !checked && canRevealAnswer(session.kind);
+  // „Sprawdź” znika przy odpowiedzi po dotknięciu; wtedy „Pokaż odpowiedź” zajmuje całą stopkę.
+  const mainVisible = checked || !auto || actionError !== null;
 
   const check = (sel: string[]) => {
     if (checked || actionQuestion.current === q.id) return;
@@ -300,7 +303,7 @@ function QuizSession({ id, onAbandon, onAgain }: { id: string; onAbandon: () => 
         <View style={[styles.fill, { backgroundColor: accent.line, width: `${((index + (checked && !isExam ? 1 : 0)) / total) * 100}%` }]} />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}>
+      <ScrollView key={index} contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}>
         <GlossaryText text={q.text} lang={q.lang} suppress={q.glossarySuppress} revealed={checked} style={styles.question} />
         <DbImage imageId={q.imageId} alt={q.imageAlt} />
         {q.hint && <Text style={styles.hint}>💡 {q.hint}</Text>}
@@ -342,20 +345,22 @@ function QuizSession({ id, onAbandon, onAgain }: { id: string; onAbandon: () => 
       </ScrollView>
 
       {actionError !== null && <Text style={styles.err}>{actionError}</Text>}
-      {saving ? <ActivityIndicator color={accent.accentText} /> : (checked || !auto || canRevealAnswer(session.kind) || actionError !== null) && (
-        <View style={[styles.footer, { paddingBottom: Math.max(spacing.lg, bottom + spacing.sm) }, !checked && canRevealAnswer(session.kind) && styles.footerSplit]}>
-          {!checked && canRevealAnswer(session.kind) && (
-            <View style={{ flex: 1 }}>
+      {saving ? <ActivityIndicator color={accent.accentText} /> : (showReveal || mainVisible) && (
+        <View style={[styles.footer, { paddingBottom: Math.max(spacing.lg, bottom + spacing.sm) }, showReveal && mainVisible && styles.footerSplit]}>
+          {showReveal && (
+            <View style={mainVisible ? { flex: 1 } : undefined}>
               <Button label={t('quiz.showAnswer')} variant="secondary" icon="eye-outline" onPress={reveal} />
             </View>
           )}
-          <View style={!checked && canRevealAnswer(session.kind) ? { flex: 1 } : undefined}>
-            {checked ? (
-              <Button label={index + 1 === total ? t('quiz.finish') : t('quiz.next')} onPress={next} />
-            ) : !auto || actionError !== null ? (
-              <Button label={t(actionError !== null ? 'quiz.again' : 'quiz.check')} onPress={() => check(selected)} disabled={selected.length === 0} />
-            ) : null}
-          </View>
+          {mainVisible && (
+            <View style={showReveal ? { flex: 1 } : undefined}>
+              {checked ? (
+                <Button label={index + 1 === total ? t('quiz.finish') : t('quiz.next')} onPress={next} />
+              ) : (
+                <Button label={t(actionError !== null ? 'quiz.again' : 'quiz.check')} onPress={() => check(selected)} disabled={selected.length === 0} />
+              )}
+            </View>
+          )}
         </View>
       )}
     </View>
