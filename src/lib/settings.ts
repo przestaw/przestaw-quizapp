@@ -30,9 +30,10 @@ export type Settings = {
   soundEffects: boolean; // efekty aplikacji; odsłuch teorii jest osobną funkcją
   dailyGoal: number; // 1..3
   avatar: string; // id z content.db (`avatars`); '' = pierwszy dostępny
+  saveExams: boolean; // zapis przebiegu egzaminu (kolejność pytań i opcji, wybory) w user.db; domyślnie wyłączony
 };
 
-const defaults: Settings = { lang: 'pl', lessonSize: 15, challengeSize: 10, accent: 'steel', instantAnswer: false, soundEffects: true, dailyGoal: 1, avatar: '' };
+const defaults: Settings = { lang: 'pl', lessonSize: 15, challengeSize: 10, accent: 'steel', instantAnswer: false, soundEffects: true, dailyGoal: 1, avatar: '', saveExams: false };
 
 const pickNumber = (raw: unknown, allowed: readonly number[], fallback: number) => (allowed.includes(Number(raw)) ? Number(raw) : fallback);
 
@@ -47,6 +48,7 @@ function sanitize(raw: Record<string, unknown>): Settings {
     soundEffects: raw.soundEffects === false || raw.soundEffects === 'false' ? false : defaults.soundEffects,
     dailyGoal: pickNumber(raw.dailyGoal, DAILY_GOALS, defaults.dailyGoal),
     avatar: typeof raw.avatar === 'string' ? raw.avatar : defaults.avatar,
+    saveExams: raw.saveExams === true || raw.saveExams === 'true',
   };
 }
 

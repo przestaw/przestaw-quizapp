@@ -44,6 +44,20 @@ export type AnswerInput = {
   now?: Date;
 };
 
+/** Pytanie zapisanego egzaminu: opcje w kolejności pokazanej użytkownikowi, wybór i poprawne odpowiedzi. */
+export type ExamRecordItem = { id: string; moduleId: string | null; options: string[]; selected: string[]; correct: string[] };
+/** Przebieg egzaminu do zapisu razem z odpowiedziami; `questions` w kolejności losowania. */
+export type ExamRecordInput = { courseId: string; contentVersion: string; startedAt: number; questions: ExamRecordItem[] };
+/** Zapisany egzamin z wynikiem z quiz_attempts; `skipped` = pytania bez wyboru. */
+export type ExamRecord = ExamRecordInput & {
+  attemptId: number;
+  finishedAt: number;
+  questionOrder: string[];
+  skipped: string[];
+  score: number;
+  total: number;
+};
+
 export type AnswerResult = {
   xpGained: number;
   xp: number;
@@ -313,8 +327,11 @@ export function startAttempt(input: { kind: AttemptKind; moduleId: string | null
   });
 }
 
-/** Cały egzamin albo jedna odpowiedź z lekcji. Błąd dowolnej odpowiedzi wycofuje także XP i SRS. */
-export function recordAnswers(inputs: AnswerInput[], expectedExamSize?: number) {
+/**
+ * Cały egzamin albo jedna odpowiedź z lekcji. Błąd dowolnej odpowiedzi wycofuje także XP i SRS.
+ * Egzamin bez `record` nie zapisuje wybranych opcji (chosen_options = []); z `record` zapisuje też przebieg w exam_records.
+ */
+export function recordAnswers(inputs: AnswerInput[], expectedExamSize?: number, record?: ExamRecordInput) {
   return serial(async () => {
     const db = await getDb();
     const results: AnswerResult[] = [];
@@ -325,16 +342,24 @@ export function recordAnswers(inputs: AnswerInput[], expectedExamSize?: number) 
       const attemptId = inputs[0].attemptId;
       const attempt = await db.getFirstAsync<{ kind: AttemptKind; completed_at: number | null }>('SELECT kind, completed_at FROM quiz_attempts WHERE id = ?', [attemptId]);
       if (!attempt || attempt.completed_at != null) throw new Error(`recordAnswers: brak otwartej próby ${attemptId}`);
-      if (attempt.kind === 'exam' && inputs.length !== expectedExamSize) throw new Error('recordAnswers: niekompletny egzamin');
+      const exam = attempt.kind === 'exam';
+      if (exam && inputs.length !== expectedExamSize) throw new Error('recordAnswers: niekompletny egzamin');
+      if (record && (!exam || record.questions.map((q) => q.id).join('\n') !== inputs.map((i) => i.questionId).join('\n'))) {
+        throw new Error('recordAnswers: przebieg nie pasuje do egzaminu');
+      }
       const saved = await db.getAllAsync<{ question_id: string }>('SELECT question_id FROM answer_log WHERE attempt_id = ?', [attemptId]);
       const seen = new Set(saved.map(row => row.question_id));
       for (const input of inputs) {
         if (input.attemptId !== attemptId) throw new Error('recordAnswers: różne próby');
         if (seen.has(input.questionId)) throw new Error('recordAnswers: powtórzona odpowiedź');
         seen.add(input.questionId);
-        results.push(await writeAnswer(input));
+        results.push(await writeAnswer(exam && !record ? { ...input, chosen: [] } : input));
       }
-      if (attempt.kind === 'exam') summary = await closeAttempt(db, attemptId, new Date(), expectedExamSize);
+      if (exam) {
+        const now = new Date();
+        summary = await closeAttempt(db, attemptId, now, expectedExamSize);
+        if (record) await writeExamRecord(db, attemptId, record, now.getTime());
+      }
     });
 
     // Po COMMIT błąd subskrybenta nie może spowodować ponownego zapisu.
@@ -471,11 +496,81 @@ async function closeAttempt(db: SQLite.SQLiteDatabase, attemptId: number, now: D
   };
 }
 
+async function writeExamRecord(db: SQLite.SQLiteDatabase, attemptId: number, record: ExamRecordInput, finishedAt: number): Promise<void> {
+  const items: ExamRecordItem[] = record.questions.map((q) => ({ id: q.id, moduleId: q.moduleId, options: q.options, selected: q.selected, correct: q.correct }));
+  await db.runAsync(
+    `INSERT INTO exam_records (attempt_id, course_id, content_version, started_at, finished_at, question_order, items, skipped)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      attemptId,
+      record.courseId,
+      record.contentVersion,
+      record.startedAt,
+      finishedAt,
+      JSON.stringify(items.map((q) => q.id)),
+      JSON.stringify(items),
+      JSON.stringify(items.filter((q) => q.selected.length === 0).map((q) => q.id)),
+    ],
+  );
+}
+
+type ExamRecordRow = {
+  attempt_id: number; course_id: string; content_version: string; started_at: number; finished_at: number;
+  question_order: string; items: string; skipped: string; score: number; total_questions: number;
+};
+
+/** Zapisane egzaminy (wszystkie albo jednego kursu), od najstarszego. */
+export async function getExamRecords(courseId?: string): Promise<ExamRecord[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<ExamRecordRow>(
+    `SELECT r.attempt_id, r.course_id, r.content_version, r.started_at, r.finished_at, r.question_order, r.items, r.skipped, a.score, a.total_questions
+       FROM exam_records r JOIN quiz_attempts a ON a.id = r.attempt_id
+      WHERE ? IS NULL OR r.course_id = ?
+      ORDER BY r.finished_at, r.id`,
+    [courseId ?? null, courseId ?? null],
+  );
+  return rows.map((r) => ({
+    attemptId: r.attempt_id,
+    courseId: r.course_id,
+    contentVersion: r.content_version,
+    startedAt: r.started_at,
+    finishedAt: r.finished_at,
+    questionOrder: JSON.parse(r.question_order),
+    questions: JSON.parse(r.items),
+    skipped: JSON.parse(r.skipped),
+    score: r.score,
+    total: r.total_questions,
+  }));
+}
+
+/** Unikalne id pytań pominiętych (bez wyboru) w zapisanych egzaminach kursu. */
+export async function getSkippedInExams(courseId: string): Promise<string[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ id: string }>(
+    'SELECT DISTINCT s.value AS id FROM exam_records r, json_each(r.skipped) s WHERE r.course_id = ?',
+    [courseId],
+  );
+  return rows.map((r) => r.id);
+}
+
+/** Podane pytania, na które użytkownik choć raz odpowiedział błędnie (question_state.wrong_count > 0). */
+export async function getWrongIds(ids: string[]): Promise<string[]> {
+  const u = uniq(ids);
+  if (u.length === 0) return [];
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ question_id: string }>(
+    'SELECT question_id FROM question_state WHERE wrong_count > 0 AND question_id IN (SELECT value FROM json_each(?))',
+    [JSON.stringify(u)],
+  );
+  return rows.map((r) => r.question_id);
+}
+
 /** Czyści postępy; zapisane kursy zostają. */
 export function resetUserData(): Promise<void> {
   return serial(async () => {
     const db = await getDb();
     await db.withTransactionAsync(async () => {
+      await db.runAsync('DELETE FROM exam_records');
       await db.runAsync('DELETE FROM answer_log');
       await db.runAsync('DELETE FROM quiz_attempts');
       await db.runAsync('DELETE FROM question_state');

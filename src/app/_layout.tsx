@@ -20,6 +20,7 @@ const items: { name: string; label: Key; icon: keyof typeof Ionicons.glyphMap; e
   { name: 'practice', label: 'nav.challenge', icon: 'flash-outline', enabled: APP_CONFIG.learning },
   { name: 'theory', label: 'nav.theory', icon: 'map-outline', enabled: APP_CONFIG.learning },
   { name: 'surveys', label: 'nav.surveys', icon: 'clipboard-outline', enabled: surveysEnabled },
+  { name: 'export', label: 'nav.export', icon: 'download-outline', enabled: APP_CONFIG.learning || surveysEnabled },
   { name: 'settings', label: 'nav.settings', icon: 'settings-outline', enabled: true },
 ];
 

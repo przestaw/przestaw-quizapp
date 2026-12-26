@@ -3,7 +3,8 @@ import { roundScore, scores } from './score';
 import type { Answers, Section, Survey } from './types';
 
 export const RESPONSE_FORMAT = 'przestaw-survey-response';
-export const RESPONSE_FORMAT_VERSION = 1;
+/** Wersja 2: `scores` zawiera też podskale (`skala_podskala`); null = brak wyniku, 0 = wynik zero. */
+export const RESPONSE_FORMAT_VERSION = 2;
 
 /** Odpowiedzi na widoczne pytania, jak w CSV: bez pustych pól i bez dopisków przy niezaznaczonych odpowiedziach. */
 export function cleanAnswers(sections: Section[], a: Answers): Answers {

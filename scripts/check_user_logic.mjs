@@ -93,7 +93,8 @@ try {
     upgrade();
     db.exec("INSERT INTO settings VALUES ('lang', 'en')");
     upgrade();
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'exam_records'").get().n, 1);
     assert.equal(db.prepare('SELECT xp FROM user_stats').get().xp, 70);
     assert.equal(db.prepare('SELECT last_goal_date FROM user_stats').get().last_goal_date, '2026-12-22');
     assert.equal(db.prepare('SELECT course_id FROM enrollments').get().course_id, 'demo');
@@ -101,6 +102,17 @@ try {
     assert.throws(() => migrationSql(99), /user.db/);
     assert.throws(() => migrationSql(undefined), /user.db/);
     db.close();
+
+    // v2 → v3: dochodzi tylko tabela exam_records, historia prób zostaje.
+    const v2 = new DatabaseSync(':memory:');
+    v2.exec(migrationSql(0));
+    v2.exec(`DROP TABLE exam_records; PRAGMA user_version = 2;
+      INSERT INTO quiz_attempts (kind, started_at, completed_at, score, total_questions) VALUES ('exam', 1, 2, 3, 4);`);
+    v2.exec(migrationSql(2));
+    assert.equal(v2.prepare('PRAGMA user_version').get().user_version, 3);
+    assert.equal(v2.prepare('SELECT score FROM quiz_attempts').get().score, 3);
+    assert.equal(v2.prepare('SELECT COUNT(*) AS n FROM exam_records').get().n, 0);
+    v2.close();
   });
 
   test('dayKey / addDays przez granicę miesiąca, roku i lutego', () => {

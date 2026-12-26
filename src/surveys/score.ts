@@ -41,13 +41,17 @@ function points(item: Scored, a: Answers, byId: Map<string, Item>): number | 'sk
 
 export type ScoreDetail = { value: number | null; missing: string[]; scale: string; subscale?: string };
 
-/** Wyniki w kolejności eksportu: skala, zaraz za nią jej podskale w kolejności pierwszego pytania. */
+/** Podskale skali: z deklaracji `subscales`, a bez niej w kolejności pierwszego pytania. */
+export function subscalesOf(survey: Survey, scale: string): string[] {
+  return survey.scales?.[scale]?.subscales ?? [...new Set(scoredItems(survey)
+    .filter((i) => i.score.scale === scale && i.score.subscale !== undefined).map((i) => i.score.subscale!))];
+}
+
+/** Wyniki w kolejności eksportu: skala, zaraz za nią jej podskale. */
 export function scoreKeys(survey: Survey): { key: string; scale: string; subscale?: string }[] {
-  const items = scoredItems(survey);
   return Object.keys(survey.scales ?? {}).flatMap((scale) => [
     { key: scale, scale },
-    ...[...new Set(items.filter((i) => i.score.scale === scale && i.score.subscale !== undefined).map((i) => i.score.subscale!))]
-      .map((subscale) => ({ key: scoreKey(scale, subscale), scale, subscale })),
+    ...subscalesOf(survey, scale).map((subscale) => ({ key: scoreKey(scale, subscale), scale, subscale })),
   ]);
 }
 
@@ -56,9 +60,20 @@ export function scoreDetails(survey: Survey, a: Answers): Record<string, ScoreDe
   const out: Record<string, ScoreDetail> = {};
   const items = scoredItems(survey);
   const byId = new Map(survey.sections.flatMap((s) => s.items).map((i) => [i.id, i]));
-  for (const { key, scale, subscale } of scoreKeys(survey)) {
-    const method = SCORE_METHODS[survey.scales![scale].method];
-    if (!method) throw new Error(`Unknown score method "${survey.scales![scale].method}"`);
+  const keys = scoreKeys(survey);
+  // Podskale przed skalą: wynik łączny `total: subscales` korzysta z ich wyników.
+  for (const { key, scale, subscale } of [...keys.filter((k) => k.subscale !== undefined), ...keys.filter((k) => k.subscale === undefined)]) {
+    const def = survey.scales![scale];
+    const method = SCORE_METHODS[def.method];
+    if (!method) throw new Error(`Unknown score method "${def.method}"`);
+    if (subscale === undefined && def.total === 'subscales') {
+      const parts = keys.filter((k) => k.scale === scale && k.subscale !== undefined).map((k) => out[k.key]);
+      const missing = [...new Set(parts.flatMap((p) => p.missing))];
+      // Podskala bez wyniku i bez braków (wszystkie pytania pominięte, `skip`) nie liczy się, tak jak pominięte pytanie.
+      const values = parts.filter((p) => p.value !== null).map((p) => [p.value!]);
+      out[key] = { value: missing.length ? null : method(values), missing, scale };
+      continue;
+    }
     const groups = new Map<string, number[]>();
     const missing = new Set<string>();
     for (const item of items) {
@@ -71,7 +86,7 @@ export function scoreDetails(survey: Survey, a: Answers): Record<string, ScoreDe
     }
     out[key] = { value: missing.size ? null : method([...groups.values()]), missing: [...missing], scale, ...(subscale === undefined ? {} : { subscale }) };
   }
-  return out;
+  return Object.fromEntries(keys.map((k) => [k.key, out[k.key]]));
 }
 export function scores(survey: Survey, a: Answers): Record<string, number | null> {
   return Object.fromEntries(Object.entries(scoreDetails(survey, a)).map(([k, v]) => [k, v.value]));

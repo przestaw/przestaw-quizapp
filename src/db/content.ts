@@ -2,6 +2,9 @@
 import * as SQLite from 'expo-sqlite';
 import { CONTENT_VERSION } from '@quiz/contentVersion';
 
+/** Wersja treści, z którą zbudowano aplikację (równa `meta.content_version` zainstalowanej bazy). */
+export { CONTENT_VERSION };
+
 const DB_NAME = 'content.db';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;

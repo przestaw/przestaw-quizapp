@@ -58,6 +58,18 @@ export default function Settings() {
                 thumbColor={colors.text}
               />
             </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.md }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontSize: font.md, fontWeight: '700' }}>{t('settings.saveExams')}</Text>
+                <Text style={styles.desc}>{t('settings.saveExamsDesc')}</Text>
+              </View>
+              <Switch
+                value={s.saveExams}
+                onValueChange={(saveExams) => updateSettings({ saveExams })}
+                trackColor={{ false: colors.border, true: accent.line }}
+                thumbColor={colors.text}
+              />
+            </View>
           </Panel>
 
           <SectionBar title={t('settings.soundEffects')} />

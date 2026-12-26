@@ -261,7 +261,10 @@ try {
       catch (error) { db.exec('ROLLBACK'); throw error; }
     },
   }) });
-  for (const id of ['db/content', 'lib/settings', 'i18n']) mock(join(out, id), {});
+  const settings = { saveExams: false };
+  mock(join(out, 'i18n'), {});
+  mock(join(out, 'lib/settings'), { getSettings: () => settings });
+  mock(join(out, 'db/content'), { CONTENT_VERSION: 'test-version' });
   mock(join(out, 'db/repo'), {
     getRanks: async () => [],
     isCorrect: (_, selected) => selected[0] === 'a',
@@ -270,7 +273,7 @@ try {
   const user = require(join(out, 'user/repo'));
   const { finishSession, answerQuestion, getDueCount, setEnrolled } = require(join(out, 'learning'));
   const session = async (kind, questions) => ({
-    attemptId: await user.startAttempt({ kind, moduleId: null }), kind, questions, log: [],
+    attemptId: await user.startAttempt({ kind, moduleId: null }), kind, moduleId: null, questions, log: [],
   });
   const value = (sql) => Object.values(db.prepare(sql).get())[0];
   const exam = await session('exam', [{ id: 'q1' }, { id: 'q2' }]);
@@ -309,6 +312,58 @@ try {
   assert.equal(value('SELECT xp FROM user_stats'), 32);
   assert.equal(value('SELECT SUM(xp) FROM daily_xp'), 32);
   console.log('  ok  SQLite: niepełny egzamin, wycofanie zapisu i ponowienie egzaminu oraz lekcji bez duplikatów');
+  passed++;
+
+  // Zapis przebiegu egzaminu (ustawienie saveExams).
+  const chosen = (attemptId) => db.prepare('SELECT chosen_options AS c FROM answer_log WHERE attempt_id = ? ORDER BY id').all(attemptId).map((r) => r.c);
+  assert.deepEqual(chosen(exam.attemptId), ['[]', '[]']);
+  assert.deepEqual(chosen(lesson.attemptId), ['["a"]']);
+  assert.equal(value('SELECT COUNT(*) FROM exam_records'), 0);
+  console.log('  ok  saveExams wyłączone: egzamin bez wybranych opcji i bez przebiegu, lekcja bez zmian');
+  passed++;
+
+  settings.saveExams = true;
+  const opt = (id, correct) => ({ id, correct });
+  const exam2 = {
+    ...(await session('exam', [
+      { id: 'q3', options: [opt('b', false), opt('a', true)] },
+      { id: 'q4', options: [opt('c', true), opt('a', false)] },
+    ])),
+    courseId: 'demo', startedAt: 1000,
+  };
+  const snap2 = q.finalize(q.select(q.createExamQueue(['q3', 'q4']), 'q3', ['a']));
+  const xpBefore = value('SELECT xp FROM user_stats');
+  db.exec(`CREATE TRIGGER fail_record BEFORE INSERT ON exam_records BEGIN SELECT RAISE(ABORT, 'record failed'); END`);
+  await assert.rejects(finishSession(exam2, snap2), /record failed/);
+  assert.equal(value('SELECT xp FROM user_stats'), xpBefore);
+  assert.equal(value(`SELECT COUNT(*) FROM answer_log WHERE attempt_id = ${exam2.attemptId}`), 0);
+  assert.equal(value(`SELECT completed_at FROM quiz_attempts WHERE id = ${exam2.attemptId}`), null);
+  db.exec('DROP TRIGGER fail_record');
+  const result2 = await finishSession(exam2, snap2);
+  assert.equal(result2.exam.correct, 1);
+  const xpAfter = value('SELECT xp FROM user_stats');
+  assert.ok(xpAfter > xpBefore);
+  await finishSession(exam2, snap2);
+  await assert.rejects(finishSession({ ...exam2, log: [] }, snap2), /brak otwartej/);
+  assert.equal(value('SELECT xp FROM user_stats'), xpAfter);
+  assert.equal(value('SELECT SUM(xp) FROM daily_xp'), xpAfter);
+  assert.equal(value('SELECT COUNT(*) FROM exam_records'), 1);
+  assert.deepEqual(chosen(exam2.attemptId), ['["a"]', '[]']);
+  const [record] = await user.getExamRecords('demo');
+  assert.deepEqual(record, {
+    attemptId: exam2.attemptId, courseId: 'demo', contentVersion: 'test-version', startedAt: 1000,
+    finishedAt: record.finishedAt, questionOrder: ['q3', 'q4'], skipped: ['q4'], score: 1, total: 2,
+    questions: [
+      { id: 'q3', moduleId: null, options: ['b', 'a'], selected: ['a'], correct: ['a'] },
+      { id: 'q4', moduleId: null, options: ['c', 'a'], selected: [], correct: ['c'] },
+    ],
+  });
+  assert.ok(record.finishedAt >= 1000);
+  assert.deepEqual(await user.getExamRecords('other'), []);
+  assert.deepEqual(await user.getSkippedInExams('demo'), ['q4']);
+  assert.deepEqual((await user.getWrongIds(['q1', 'q2', 'q3', 'q4'])).sort(), ['q2', 'q4']);
+  settings.saveExams = false;
+  console.log('  ok  saveExams włączone: przebieg z kolejnością opcji, wyborem, poprawnymi i pominiętymi; ponowienie po błędzie liczy XP raz');
   passed++;
 
   db.exec(`CREATE TRIGGER fail_enroll BEFORE INSERT ON enrollments BEGIN SELECT RAISE(ABORT, 'enrollment failed'); END`);

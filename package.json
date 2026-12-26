@@ -1,6 +1,6 @@
 {
   "name": "przestaw-quizapp",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
@@ -45,9 +45,10 @@
     "typecheck": "tsc --noEmit",
     "check:db": "python3 scripts/check_content_version.py",
     "check:exam": "node scripts/check_exam_queue.mjs",
+    "check:export": "node scripts/check_export.mjs",
     "check:content-free": "python3 scripts/check_content_free_code.py",
     "check:fixture": "node scripts/check_fixture_db.mjs",
-    "check": "npm run typecheck && npm run check:logic && npm run check:exam && npm run check:content-free && npm run check:db && npm run check:fixture"
+    "check": "npm run typecheck && npm run check:logic && npm run check:exam && npm run check:export && npm run check:content-free && npm run check:db && npm run check:fixture"
   },
   "private": true
 }

@@ -4,6 +4,16 @@ Historia wydań, od najnowszego. Każdy wpis odpowiada kamieniowi przepisanej hi
 
 ---
 
+## v0.5.0 — wspólny formularz ankiet, podskale, eksport i zapis egzaminów
+
+- Formularz ankiety (`src/components/SurveyForm.tsx`) jest wspólny dla QuizApp i KotnikSurvey. QuizApp zapisuje każdą zmianę, KotnikSurvey prowadzi szkic z jawnym zatwierdzeniem. Poprawione uwagi OCR (`review.fixed`) zostają w bazie po restarcie.
+- Format ankiety w wersji 2: skala może podać listę podskal (`subscales`) i sposób wyniku łącznego (`total`: z pytań albo z podskal). Wersja 1 nadal działa.
+- Eksport ankiet pomija egzemplarze bez odpowiedzi na widoczne pytanie punktowane i podaje powód. JSONL w wersji 2 odróżnia wynik zero od braku wyniku.
+- Nowy ekran Eksport: pytania kursu do Anki (`.apkg`, z grafikami; wszystkie, z błędami albo pominięte), zapisane egzaminy (JSONL, CSV), wyniki i definicje ankiet.
+- Opcja „Zapisuj przebieg egzaminów”, domyślnie wyłączona. Po włączeniu baza `user.db` (schemat 3, tabela `exam_records`) przechowuje czas, wersję treści, kolejność pytań i opcji oraz odpowiedzi wybrane, poprawne i pominięte. Po wyłączeniu egzamin nie zapisuje wybranych opcji.
+
+---
+
 ## v0.4.0 (2026-12-26) — wspólny silnik nauki i ankiet
 
 - Domyślna aplikacja służy do nauki. Klient ankiet korzysta z formularzy, kalendarza, importu definicji, walidacji, punktacji i eksportu CSV, JSON i JSONL.

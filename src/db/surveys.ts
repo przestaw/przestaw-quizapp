@@ -22,6 +22,7 @@ export type Review = {
   pages: number[];
   notes: Record<string,string>;
   images?: {page:number; uri:string; crops:Record<string,string>}[];
+  fixed?: string[]; // pytania z uwagą OCR poprawione w formularzu; brak pola = żadne
 };
 export type SurveySession = { id: string; surveyId: string; createdAt: string; updatedAt: string; answers: Answers; ready: boolean; review: Review | null; lastSectionId?: string | null };
 type Row = { id: string; survey_id: string; created_at: string; updated_at: string; answers: string; ready: number; review: string | null; last_section_id: string | null };
@@ -130,6 +131,13 @@ export const saveSurveyAnswers = (id: string, answers: Answers, ready = true, la
        last_section_id = COALESCE(?, last_section_id) WHERE id = ?`,
       JSON.stringify(answers), new Date().toISOString(), ready ? 1 : 0, lastSectionId, id,
     );
+    if (r.changes === 0) throw new Error(`surveys.db: brak ankiety ${id}`);
+  });
+
+/** Podmienia opis odczytu skanu (np. poprawione uwagi OCR); odpowiedzi i status zostają. */
+export const saveSurveyReview = (id: string, review: Review) =>
+  enqueue(async (db) => {
+    const r = await db.runAsync('UPDATE survey_sessions SET review = ? WHERE id = ?', JSON.stringify(review), id);
     if (r.changes === 0) throw new Error(`surveys.db: brak ankiety ${id}`);
   });
 

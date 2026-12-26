@@ -1,7 +1,7 @@
 // Zmiana schematu user.db wymaga migracji i podbicia SCHEMA_VERSION.
 
 /** Wersja schematu zapisywana w `PRAGMA user_version`. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const MIGRATE_V1 = `
 ALTER TABLE user_stats ADD COLUMN last_goal_date TEXT;
@@ -9,12 +9,29 @@ UPDATE user_stats SET last_goal_date = last_active_date WHERE streak_days > 0;
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
+// Zapisany przebieg egzaminu (ustawienie saveExams). Tylko dodaje tabelę: istniejące wiersze zostają.
+const EXAM_RECORDS_SQL = `
+CREATE TABLE exam_records (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  attempt_id      INTEGER NOT NULL UNIQUE REFERENCES quiz_attempts(id) ON DELETE CASCADE,
+  course_id       TEXT NOT NULL,
+  content_version TEXT NOT NULL,
+  started_at      INTEGER NOT NULL,
+  finished_at     INTEGER NOT NULL,
+  question_order  TEXT NOT NULL,
+  items           TEXT NOT NULL,
+  skipped         TEXT NOT NULL
+);
+CREATE INDEX idx_exam_records_course ON exam_records(course_id);
+`;
+
 export function migrationSql(version: number | undefined): string {
   if (version === SCHEMA_VERSION) return '';
-  if (version !== 0 && version !== 1) {
+  if (version !== 0 && version !== 1 && version !== 2) {
     throw new Error(`user.db: wersja ${version}, oczekiwano ${SCHEMA_VERSION}, a migracje nie istnieją`);
   }
-  return `${version === 0 ? SCHEMA_SQL : MIGRATE_V1}\nPRAGMA user_version = ${SCHEMA_VERSION};`;
+  const steps = version === 0 ? SCHEMA_SQL : `${version === 1 ? MIGRATE_V1 : ''}${EXAM_RECORDS_SQL}`;
+  return `${steps}\nPRAGMA user_version = ${SCHEMA_VERSION};`;
 }
 
 /** DDL tworzący wszystkie tabele i indeksy user.db. */
@@ -85,4 +102,4 @@ CREATE TABLE daily_xp (
   date TEXT PRIMARY KEY,
   xp   INTEGER NOT NULL DEFAULT 0
 );
-`;
+${EXAM_RECORDS_SQL}`;

@@ -47,6 +47,12 @@ export function getImage(id: number): Promise<DbImageData | null> {
   return p;
 }
 
+/** Surowe bajty grafiki (np. do eksportu talii Anki), bez cache; null = brak w bazie. */
+export async function getImageBytes(id: number): Promise<{ mime: string; data: Uint8Array } | null> {
+  const db = await getContentDb();
+  return db.getFirstAsync<{ mime: string; data: Uint8Array }>('SELECT mime, data FROM images WHERE id = ?', [id]);
+}
+
 /** Hook wczytujący grafikę po id; `loading` = true do czasu wczytania grafiki dla bieżącego id (id puste → brak grafiki). */
 export function useDbImage(id: number | null | undefined): { image: DbImageData | null; loading: boolean } {
   const [state, setState] = useState<{ id: number | null; image: DbImageData | null }>({ id: null, image: null });

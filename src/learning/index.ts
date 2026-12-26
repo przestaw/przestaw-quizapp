@@ -2,7 +2,7 @@
 // Kontrakt: USER_DB_CONTRACT.md §4. Ekrany nie liczą SRS/XP/passy/„due” — dostają gotowe widoki.
 import { useEffect, useState } from 'react';
 import * as content from '../db/repo';
-import { getContentDb } from '../db/content';
+import { CONTENT_VERSION, getContentDb } from '../db/content';
 import type { Course, ExamConfig, GlossaryTerm, Question, QuizModule, Rank } from '../db/types';
 import { setTextOverrides, tNow } from '../i18n';
 import { getSettings, updateSettings } from '../lib/settings';
@@ -70,6 +70,9 @@ export type Session = {
   examPassPercent?: number;
   moduleOf?: Record<string, string>;
   moduleTitles?: Record<string, string>;
+  /** Egzamin: kurs i chwila losowania (do zapisanego przebiegu, ustawienie saveExams). */
+  courseId?: string;
+  startedAt?: number;
 };
 
 export type SessionResult = {
@@ -203,6 +206,24 @@ export async function getCourseList(): Promise<CourseListItem[]> {
   return (await content.getCourses()).map((course) => ({ course, enrolled: enrolledIds.includes(course.id) }));
 }
 
+/** Filtr pytań do eksportu: wszystkie, z błędną odpowiedzią choć raz, pominięte w zapisanych egzaminach. */
+export type QuestionFilter = 'all' | 'wrong' | 'skipped';
+export type { ExamRecord, ExamRecordItem } from '../user/repo';
+export const getExamRecords = user.getExamRecords;
+export { getImageBytes } from '../db/images';
+
+/** Pytania quizowe kursu do eksportu (np. talia Anki), w kolejności z bazy treści. */
+export async function getExportQuestions(courseId: string, filter: QuestionFilter): Promise<Question[]> {
+  let ids = (await content.getQuestionIdsByCourses([courseId]))[courseId] ?? [];
+  if (filter !== 'all') {
+    const keep = new Set(filter === 'wrong' ? await user.getWrongIds(ids) : await user.getSkippedInExams(courseId));
+    ids = ids.filter((id) => keep.has(id));
+  }
+  const out: Question[] = [];
+  for (let i = 0; i < ids.length; i += 500) out.push(...(await content.getQuestionsByIds(ids.slice(i, i + 500))));
+  return out;
+}
+
 /** Widok kursu: moduły z postępem, najlepszym wynikiem i znacznikiem oraz liczba pytań do powtórki w kursie. */
 export async function getCourseView(courseId: string): Promise<CourseView> {
   const [course, modules, idsByModule] = await Promise.all([content.getCourse(courseId), content.getModules(courseId), content.getQuestionIdsByModule(courseId)]);
@@ -302,7 +323,7 @@ export async function buildExam(courseId: string): Promise<Session> {
   const moduleTitles = Object.fromEntries(modules.map((m) => [m.id, m.title]));
   const order = new Map(picks.map((p, i) => [p.questionId, i]));
   session.questions.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-  return { ...session, examLimitSec: exam.minutes * 60, examPassPercent: exam.passPercent, moduleOf, moduleTitles };
+  return { ...session, examLimitSec: exam.minutes * 60, examPassPercent: exam.passPercent, moduleOf, moduleTitles, courseId, startedAt: Date.now() };
 }
 
 /** `review` | `challenge` | `challenge:<courseId>` | `<moduleId>`. */
@@ -322,7 +343,7 @@ export async function answerQuestion(session: Session, question: Question, selec
   return entries[0].outcome;
 }
 
-async function saveAnswers(session: Session, answers: { question: Question; selected: string[] }[]) {
+async function saveAnswers(session: Session, answers: { question: Question; selected: string[] }[], record?: user.ExamRecordInput) {
   const { attemptId } = session;
   if (attemptId == null) throw new Error('saveAnswers: sesja bez próby');
   const inputs = answers.map(({ question, selected }) => ({
@@ -332,7 +353,7 @@ async function saveAnswers(session: Session, answers: { question: Question; sele
     correct: selected.length > 0 && content.isCorrect(question, selected),
     chosen: selected,
   }));
-  const { results, summary } = await user.recordAnswers(inputs, session.kind === 'exam' ? session.questions.length : undefined);
+  const { results, summary } = await user.recordAnswers(inputs, session.kind === 'exam' ? session.questions.length : undefined, record);
   const entries = answers.map((answer, i) => ({ ...answer, outcome: { ...results[i], correct: inputs[i].correct } }));
   session.log.push(...entries);
   return { entries, summary };
@@ -349,6 +370,23 @@ export function revealQuestion(session: Session, question: Question): string[] {
   return ids;
 }
 
+/** Przebieg egzaminu do user.db tylko przy włączonym saveExams; opcje w kolejności pokazanej na ekranie. */
+function examRecord(session: Session, answers: { question: Question; selected: string[] }[]): user.ExamRecordInput | undefined {
+  if (!getSettings().saveExams || !session.courseId) return undefined;
+  return {
+    courseId: session.courseId,
+    contentVersion: CONTENT_VERSION,
+    startedAt: session.startedAt ?? Date.now(),
+    questions: answers.map(({ question, selected }) => ({
+      id: question.id,
+      moduleId: session.moduleOf?.[question.id] ?? null,
+      options: question.options.map((o) => o.id),
+      selected,
+      correct: question.options.filter((o) => o.correct).map((o) => o.id),
+    })),
+  };
+}
+
 /** Zamyka próbę i składa wynik do ekranu „Knowledge Strengthened” (rangi, bilans SRS, przegląd błędów). */
 export async function finishSession(session: Session, answers?: examQueue.ExamAnswer[]): Promise<SessionResult | null> {
   if (session.attemptId == null) return null;
@@ -358,7 +396,8 @@ export async function finishSession(session: Session, answers?: examQueue.ExamAn
     if (!answers || answers.length !== session.questions.length || session.questions.some((q, i) => q.id !== answers[i].questionId)) {
       throw new Error('finishSession: niekompletna kolejka egzaminu');
     }
-    const saved = await saveAnswers(session, session.questions.map((question, i) => ({ question, selected: answers[i].optionIds })));
+    const selected = session.questions.map((question, i) => ({ question, selected: answers[i].optionIds }));
+    const saved = await saveAnswers(session, selected, examRecord(session, selected));
     if (!saved.summary) throw new Error('finishSession: brak wyniku egzaminu');
     summary = saved.summary;
   } else {

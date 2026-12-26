@@ -8,5 +8,10 @@
     "file": "src/components/MascotImage.tsx",
     "pattern": "from '\\.\\./db/images'",
     "reason": "Jak DbImage: odczyt grafiki BLOB po id (Image wymaga uri, nie komponentu DbImage z ramką)."
+  },
+  {
+    "file": "src/components/SurveyForm.tsx",
+    "pattern": "from '\\.\\./db/surveys'",
+    "reason": "Formularz współdzielony z KotnikSurvey, które nie ma @quiz/appConfig wymaganego przez fasadę src/surveys; import tylko zapisu odpowiedzi."
   }
 ]

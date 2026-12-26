@@ -14,10 +14,23 @@ więc Run działa bez Metro. Do szybkiej pracy z hot reload usuń tę linię i u
 
 ## Struktura
 - `app/`, `build.gradle`, `settings.gradle`, `gradle/` — natywny projekt Android (moduł `:app`).
-- `src/app/` — ekrany (expo-router, **prawy drawer**): Start, Kursy, Wyzwania, Teoria, Ustawienia, `quiz/[id]`.
+- `src/app/` — ekrany (expo-router, **prawy drawer**): Start, Kursy, Wyzwania, Teoria, Eksport, Ustawienia, `quiz/[id]`.
 - `src/learning/` — sesje nauki, powtórki, egzaminy i statystyki. `src/user/` zapisuje postępy i ustawienia w `user.db`. Nieznana wersja schematu zatrzymuje start bez usuwania danych. Demo nie importuje zapisów AsyncStorage z 0.1.0.
 - `db/demo.json` — neutralne kursy PL i EN. `npm run db:seed` odtwarza wyłącznie demo i jego wersję na schemacie z `db/schema_content.sql` (Python 3.11+ z `sqlite3.serialize`). Do uruchomienia gotowej aplikacji nie trzeba generować bazy.
 - `npm run check` wymaga Node z `node:sqlite` i Pythona 3. Sprawdza m.in. logikę nauki oraz zapytania do bazy testowej i demo.
+
+## Eksport i zapis egzaminów
+
+- Ustawienie „Zapisuj przebieg egzaminów” (`saveExams`, domyślnie wyłączone). Wyłączone: egzamin zapisuje wynik, XP i powtórki,
+  a w `answer_log` ma `chosen_options = '[]'`. Włączone: w tej samej transakcji powstaje wiersz `exam_records` (user.db v3)
+  z czasem rozpoczęcia i końca, wersją treści, kursem, kolejnością pytań i pokazanych opcji, wyborem, poprawnymi i pominiętymi.
+- Ekran „Eksport” w menu (`src/app/export.tsx`): pytania kursu do Anki `.apkg` (wszystkie, z błędami albo pominięte
+  w zapisanych egzaminach, z grafikami), zapisane egzaminy (JSONL, CSV), wyniki ankiet (CSV z opisem kolumn, JSONL)
+  i definicje ankiet (JSON `przestaw-survey`). Pozycje nauki są widoczne przy włączonej nauce, ankiet przy włączonych ankietach.
+  Plik trafia do katalogu wybranego w systemowym oknie; anulowanie niczego nie zapisuje. Sesje ankiet bez odpowiedzi
+  w widocznym punktowanym pytaniu nie są eksportowane, a ekran podaje je z powodem.
+- `src/export/zip.ts` i `anki.ts` nie zależą od Expo (ZIP STORED z CRC-32, kolekcja Anki w schemacie 11);
+  `npm run check:export` rozpakowuje wynik własnym parserem i sprawdza kolekcję w `node:sqlite`.
 
 ## Motyw Przestaw
 
@@ -34,4 +47,8 @@ bez drugiej kopii Reacta z `quizapp/node_modules`. Dane klienta nie trafiają do
 
 Klient ankiet może używać własnych tras. `src/surveys/collection.ts` obsługuje formaty, szkice i zatwierdzanie,
 `definition.ts` przekształca polski format JSON, a `export.ts` generuje pliki pojedynczych lub wielu ankiet.
+Formularz `src/components/SurveyForm.tsx` jest wspólny: pola, `showIf`, spis części z postępem, autozapis, wznowienie
+ostatniej części i zatwierdzanie. Tryb `autosave` (trasa `survey/[id]`) zatwierdza każdą zmianę, tryb `drafts` zapisuje
+szkic i ma przycisk „Zatwierdź odpowiedzi”. Klient dokłada własne elementy przez wstawki (`header`, `itemExtra`,
+`sectionExtra`, `listHeader`, `listFooter`, `pageExtra`), np. wycinki skanu i uwagi OCR.
 Klient odpowiada za wybór pliku, OCR i zapis lub udostępnienie eksportu.

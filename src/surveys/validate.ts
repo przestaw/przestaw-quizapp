@@ -5,7 +5,8 @@ import type { ChoiceItem, Item, ItemScore, Participant, Scale, Section, ShowIf, 
 // Walidacja definicji ankiety (format `przestaw-survey`, doc/ANKIETY.md). Błąd zatrzymuje start z nazwą pola.
 
 export const SURVEY_FORMAT = 'przestaw-survey';
-export const SURVEY_FORMAT_VERSION = 1;
+/** Wersja 2: skala może zadeklarować `subscales` i `total`. Wersja 1 nadal jest czytana. */
+export const SURVEY_FORMAT_VERSION = 2;
 
 type Obj = Record<string, unknown>;
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
@@ -100,7 +101,7 @@ function score(raw: unknown, path: string, options: number): ItemScore {
   return out;
 }
 
-function scales(raw: unknown, path: string, all: Item[]): Record<string, Scale> | undefined {
+function scales(raw: unknown, path: string, all: Item[], version: number): Record<string, Scale> | undefined {
   const scored = all.filter((i): i is ChoiceItem & { score: ItemScore } => i.type === 'single' && !!i.score);
   if (raw === undefined) {
     if (scored.length) fail(`${path}.scales`, 'scored questions need a scales object');
@@ -112,11 +113,31 @@ function scales(raw: unknown, path: string, all: Item[]): Record<string, Scale> 
     const p = `${path}.scales["${name}"]`;
     if (!name.trim()) fail(p, 'empty scale name');
     const s = obj(v, p);
-    onlyKeys(s, p, ['method']);
+    onlyKeys(s, p, version >= 2 ? ['method', 'subscales', 'total'] : ['method']);
     const method = str(s, 'method', p);
     if (!(method in SCORE_METHODS)) fail(`${p}.method`, `unknown method "${method}", expected ${Object.keys(SCORE_METHODS).join(', ')}`);
-    if (!scored.some((i) => i.score.scale === name)) fail(p, 'no question uses this scale');
+    const own = scored.filter((i) => i.score.scale === name);
+    if (!own.length) fail(p, 'no question uses this scale');
     out[name] = { method };
+    if (s.subscales !== undefined) {
+      const subs = list(s, 'subscales', p);
+      if (subs.some((x) => typeof x !== 'string' || !x.trim())) fail(`${p}.subscales`, 'expected non-empty names');
+      unique(subs as string[], `${p}.subscales`);
+      for (const sub of subs as string[]) if (!own.some((i) => i.score.subscale === sub)) fail(`${p}.subscales`, `no question uses subscale "${sub}"`);
+      for (const i of own) if (i.score.subscale !== undefined && !(subs as string[]).includes(i.score.subscale))
+        fail(`${path} item "${i.id}".score.subscale`, `"${i.score.subscale}" is not listed in scales["${name}"].subscales`);
+      out[name].subscales = subs as string[];
+    }
+    if (s.total !== undefined) {
+      if (s.total !== 'items' && s.total !== 'subscales') fail(`${p}.total`, 'expected "items" or "subscales"');
+      // Wynik z podskal: pytanie spoza podskali przepadłoby, więc każde musi mieć podskalę.
+      if (s.total === 'subscales') {
+        if (!out[name].subscales) fail(`${p}.total`, '"subscales" needs a subscales list');
+        const loose = own.find((i) => i.score.subscale === undefined);
+        if (loose) fail(`${path} item "${loose.id}".score`, `scale "${name}" is computed from subscales, so the question needs a subscale`);
+      }
+      out[name].total = s.total;
+    }
   }
   const pairs = new Map<string, (ChoiceItem & { score: ItemScore })[]>();
   for (const i of scored) {
@@ -210,7 +231,7 @@ export function parseSurvey(raw: unknown, where = 'survey'): Survey {
   const o = obj(raw, where);
   onlyKeys(o, where, ['format', 'version', 'id', 'revision', 'title', 'participant', 'sections', 'scales']);
   if (o.format !== SURVEY_FORMAT) fail(`${where}.format`, `expected "${SURVEY_FORMAT}"`);
-  if (o.version !== SURVEY_FORMAT_VERSION) fail(`${where}.version`, `expected ${SURVEY_FORMAT_VERSION}`);
+  if (o.version !== 1 && o.version !== SURVEY_FORMAT_VERSION) fail(`${where}.version`, `expected 1 or ${SURVEY_FORMAT_VERSION}`);
   const path = `${where} "${id(o, 'id', where)}"`;
 
   const sections: Section[] = list(o, 'sections', path).map((r, i) => {
@@ -231,7 +252,7 @@ export function parseSurvey(raw: unknown, where = 'survey'): Survey {
     if (!(target as ChoiceItem).options.some((x) => x.id === i.showIf?.is)) fail(`${path} item "${i.id}".showIf.is`, `"${i.showIf.is}" is not an option of "${target.id}"`);
   }
 
-  const scaleMap = scales(o.scales, path, all);
+  const scaleMap = scales(o.scales, path, all, o.version as number);
   // Klucze odpowiedzi (dopiski, komórki, kolumny 0/1) są budowane z id, więc nie mogą się pokryć.
   unique(['id', ...buildColumns(sections).map((c) => c.name)], `${path} answer keys`);
   return {

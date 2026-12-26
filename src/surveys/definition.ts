@@ -1,6 +1,6 @@
 import { fieldsPL } from '../i18n/surveyPL';
-import { parseSurvey } from './validate';
-import type { ChoiceItem, Item, ItemScore, Section, ShowIf, SurveyOption } from './types';
+import { parseSurvey, SURVEY_FORMAT_VERSION } from './validate';
+import type { ChoiceItem, Item, ItemScore, Scale, Section, ShowIf, SurveyOption } from './types';
 
 function object(value: unknown): Record<string,unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Oczekiwano obiektu w definicji ankiety.');
@@ -97,10 +97,16 @@ export function normalizeDefinition(raw: unknown) {
     list(s.pytania).forEach((q,i)=>append(q,`${id}q${i+1}`));
     return {id,title:text(s[fieldsPL.title]),survey:s.kwestionariusz===undefined?title:text(s.kwestionariusz),items};
   });
-  const scales:Record<string,{method:string}>|undefined=root.skale===undefined?undefined:
-    Object.fromEntries(Object.entries(object(root.skale)).map(([name,s])=>[name,{method:text(object(s).metoda)}]));
+  // „podskale”: kolejność podskal; „wynik”: „z pytań” (domyślnie) albo „z podskal”.
+  const scales:Record<string,Scale>|undefined=root.skale===undefined?undefined:
+    Object.fromEntries(Object.entries(object(root.skale)).map(([name,raw])=>{
+      const s=object(raw);
+      const total=s.wynik===undefined?undefined:fieldsPL.totalFrom[text(s.wynik)];
+      if (s.wynik!==undefined && !total) throw Error(`Nieznany sposób wyniku skali ${name}: ${text(s.wynik)}`);
+      return [name,{method:text(s.metoda),...(s.podskale===undefined?{}:{subscales:list(s.podskale).map(text)}),...(total?{total}:{})}];
+    }));
   // Bez dateField: format nie mówi, która data to dzień wypełnienia, więc każda data czeka na wybór z kalendarza.
-  const normalized={format:'przestaw-survey',version:1,id:definitionId(root),revision:'1',title,
+  const normalized={format:'przestaw-survey',version:SURVEY_FORMAT_VERSION,id:definitionId(root),revision:'1',title,
     participant:{codeField:'participant',codePrefix:'P',codeDigits:4,carryOver:[]},sections,...(scales?{scales}:{})};
   parseSurvey(normalized);
   return normalized;

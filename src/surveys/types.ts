@@ -45,8 +45,12 @@ export type Participant = {
   carryOver: string[]; // pytania przepisywane z ostatniej ankiety (np. miejsce, badacz)
 };
 
-/** Skala wyniku; `method` to nazwa funkcji z SCORE_METHODS (score.ts). */
-export type Scale = { method: string };
+/**
+ * Skala wyniku; `method` to nazwa funkcji z SCORE_METHODS (score.ts). Od wersji 2 formatu:
+ * `subscales` – podskale tej skali w kolejności eksportu (każda musi mieć pytania, pytania nie mogą wskazać innej);
+ * `total` – wynik skali z jej pytań (`items`, domyślnie) albo tą samą metodą z wyników podskal (`subscales`).
+ */
+export type Scale = { method: string; subscales?: string[]; total?: 'items' | 'subscales' };
 
 export type Survey = { id: string; revision: string; title: string; participant: Participant; sections: Section[]; scales?: Record<string, Scale>;
   /** Starsza wersja formatu: tylko do zapisanych egzemplarzy, bez nowych ankiet i skanów. `title` = tytuł z pliku, bez dopisku wersji. */

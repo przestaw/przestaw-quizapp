@@ -10,13 +10,34 @@ export type ExportFormat = typeof formats[number];
 const labels = exportPL.columns;
 
 export function exportScope(surveys:Survey[], sessions:SurveySession[], selected?:Survey) {
-  const rows = selected ? sessions.filter(r=>r.surveyId===selected.id) : sessions;
+  const all = selected ? sessions.filter(r=>r.surveyId===selected.id) : sessions;
+  const byId = new Map(surveys.map(s=>[s.id,s]));
+  const skipped = all.flatMap(r=>{const s=byId.get(r.surveyId);return s?splitExportable(s,[r]).skipped:[];});
+  const rows = all.filter(r=>!skipped.some(x=>x.id===r.id));
   return {
     surveys: selected ? [selected] : surveys,
     rows,
+    skipped,
     scans: rows.filter(r=>r.review).length,
     drafts: rows.filter(r=>!r.ready).length,
   };
+}
+
+/**
+ * Ankieta bez odpowiedzi na widoczne pytanie punktowane nie trafia do eksportu: wynik skali byłby pusty.
+ * Pozostałe eksportują się; `skipped` podaje pominięte z powodem do pokazania na ekranie.
+ */
+export function splitExportable<T extends {id:string;surveyId:string;answers:Answers}>(survey:Survey, sessions:T[]) {
+  const ok:T[] = [];
+  const skipped:{id:string;code:string;reason:string}[] = [];
+  for (const r of sessions.filter(r=>r.surveyId===survey.id)) {
+    const gaps = survey.scales ? missingForScores(survey,r.answers) : [];
+    if (!gaps.length) { ok.push(r); continue; }
+    const count = new Set(gaps.flatMap(g=>g.missing.map(m=>m.id))).size;
+    const code = String(r.answers[survey.participant.codeField] ?? '').trim();
+    skipped.push({id:r.id, code, reason:exportPL.missing(rowLabel(survey,r), gaps.map(g=>g.name).join(', '), count)});
+  }
+  return {ok, skipped};
 }
 
 /** Początek ID: TEL-1a2b3c4d albo SKAN-1a2b3c4d. */
@@ -36,17 +57,9 @@ export function missingForScores(s:Survey, answers:Answers) {
     .map(([name,d])=>({name,missing:d.missing.map(k=>({id:k,...where.get(k)!}))}));
 }
 
-/** Jedna linia na ankietę bez wyniku którejś skali; szczegóły są w podsumowaniu ankiety. */
-export function scoreProblems({surveys,rows}:ReturnType<typeof exportScope>) {
-  const byId = new Map(surveys.map(s=>[s.id,s]));
-  return rows.flatMap(r=>{
-    const s = byId.get(r.surveyId);
-    if (!s?.scales) return [];
-    const gaps = missingForScores(s,r.answers);
-    if (!gaps.length) return [];
-    const count = new Set(gaps.flatMap(g=>g.missing.map(m=>m.id))).size;
-    return [exportPL.missing(rowLabel(s,r), gaps.map(g=>g.name).join(', '), count)];
-  });
+/** Jedna linia na pominiętą ankietę; szczegóły są w podsumowaniu ankiety. */
+export function scoreProblems({skipped}:ReturnType<typeof exportScope>) {
+  return skipped.map(x=>x.reason);
 }
 
 /** Nazwa pliku z tytułu ankiety i daty, bez polskich znaków. */
@@ -79,7 +92,7 @@ export function exportData({surveys,rows}:ReturnType<typeof exportScope>, format
     ...buildColumns(s.sections,labels).map(c=>({...c, surveyId:s.id})),
     ...scoreKeys(s).map(({key,scale,subscale})=>({surveyId:s.id, name:scoreColumn(key),
       question:subscale===undefined?`Wynik skali ${scale}`:`Wynik podskali ${subscale} (skala ${scale})`,
-      values:`${s.scales![scale].method}; puste = brak odpowiedzi potrzebnej do wyniku`,
+      values:`${s.scales![scale].method}${subscale===undefined&&s.scales![scale].total==='subscales'?exportPL.totalFromSubscales:''}; puste = brak odpowiedzi potrzebnej do wyniku`,
       get:(a:Answers)=>formatScore(scoresOf(s,a)[key])})),
   ].map(c=>({...c, name:combined ? `${s.id}.${c.name}` : c.name})));
   const [ID,SURVEY,STATUS,CHANGED] = EXPORT_META_COLUMNS;
