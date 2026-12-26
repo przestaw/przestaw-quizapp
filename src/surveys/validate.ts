@@ -1,4 +1,4 @@
-import { buildColumns } from './csv';
+import { EXPORT_META_COLUMNS, buildColumns, scoreColumn } from './csv';
 import { SCORE_METHODS } from './score';
 import type { ChoiceItem, Item, ItemScore, Participant, Scale, Section, ShowIf, Survey, SurveyOption } from './types';
 
@@ -222,10 +222,9 @@ export function parseSurvey(raw: unknown, where = 'survey'): Survey {
     if (!(target as ChoiceItem).options.some((x) => x.id === i.showIf?.is)) fail(`${path} item "${i.id}".showIf.is`, `"${i.showIf.is}" is not an option of "${target.id}"`);
   }
 
+  const scaleMap = scales(o.scales, path, all);
   // Klucze odpowiedzi (dopiski, komórki, kolumny 0/1) są budowane z id, więc nie mogą się pokryć.
   unique(['id', ...buildColumns(sections).map((c) => c.name)], `${path} answer keys`);
-
-  const scaleMap = scales(o.scales, path, all);
   return {
     id: id(o, 'id', where),
     revision: str(o, 'revision', path),
@@ -241,6 +240,15 @@ export function parseSurveys(raw: readonly unknown[]): Survey[] {
   const out = raw.map((r, i) => parseSurvey(r, `surveys[${i}]`));
   unique(out.map((s) => s.id), 'surveys');
   return out;
+}
+
+/**
+ * Kolumny CSV nie mogą się pokryć z metadanymi eksportu ani z wynikami skal. Sprawdzane przy imporcie,
+ * nie przy odczycie: format zapisany przed tą regułą nie może zablokować listy ankiet.
+ */
+export function checkExportColumns(s: Survey) {
+  unique([...EXPORT_META_COLUMNS, ...buildColumns(s.sections).map((c) => c.name), ...Object.keys(s.scales ?? {}).map(scoreColumn)],
+    `Survey "${s.id}" CSV columns`);
 }
 
 

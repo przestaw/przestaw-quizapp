@@ -4,7 +4,7 @@ import type { Answers } from '../surveys/types';
 // Odpowiedzi z ankiet w osobnej bazie: dane o zdrowiu można wykluczyć z kopii zapasowej bez postępów nauki z user.db.
 // Klient z ankietami wyklucza ten plik w app/src/main/res/xml (doc/ANKIETY.md).
 const DB_NAME = 'surveys.db';
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 const SCHEMA_SQL = `
 CREATE TABLE survey_sessions (
@@ -50,7 +50,19 @@ async function open(): Promise<SQLite.SQLiteDatabase> {
         PRAGMA user_version = 3;
       `);
     });
-  } else if (version !== SCHEMA_VERSION) throw new Error(`surveys.db: unsupported version ${version}`);
+    version = 3;
+  }
+  if (version === 3) {
+    // NULL = format zapisany przed wersją 4, gdy wbudowanych nie odróżniano od importowanych.
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        ALTER TABLE survey_formats ADD COLUMN bundled INTEGER;
+        PRAGMA user_version = 4;
+      `);
+    });
+    version = 4;
+  }
+  if (version !== SCHEMA_VERSION) throw new Error(`surveys.db: unsupported version ${version}`);
   return db;
 }
 
@@ -74,10 +86,15 @@ function enqueue<T>(fn: (db: SQLite.SQLiteDatabase) => Promise<T>): Promise<T> {
 
 const fromRow = (r: Row): SurveySession => ({ id: r.id, surveyId: r.survey_id, createdAt: r.created_at, updatedAt: r.updated_at, answers: JSON.parse(r.answers), ready: !!r.ready, review: r.review ? JSON.parse(r.review) : null, lastSectionId: r.last_section_id });
 
+export type StoredFormat = { definition: unknown; bundled: boolean | null };
 export const listFormats = () => enqueue(async db =>
-  (await db.getAllAsync<{definition:string}>('SELECT definition FROM survey_formats')).map(r => JSON.parse(r.definition) as unknown));
-export const storeFormat = (id:string, definition:unknown) =>
-  enqueue(db => db.runAsync('INSERT INTO survey_formats VALUES (?,?)', id, JSON.stringify(definition)));
+  (await db.getAllAsync<{definition:string; bundled:number|null}>('SELECT definition, bundled FROM survey_formats'))
+    .map((r): StoredFormat => ({ definition: JSON.parse(r.definition), bundled: r.bundled === null ? null : !!r.bundled })));
+// Import formatu zapisanego wcześniej jako wbudowany tylko zdejmuje znacznik; definicji nie podmienia.
+export const storeFormat = (id:string, definition:unknown, bundled:boolean) =>
+  enqueue(db => db.runAsync(
+    'INSERT INTO survey_formats(id,definition,bundled) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET bundled = 0 WHERE excluded.bundled = 0',
+    id, JSON.stringify(definition), bundled ? 1 : 0));
 
 export const storeDrafts = (surveyId:string, drafts:{id:string; answers:Answers; review:Review|null}[]) =>
   enqueue(db => db.withTransactionAsync(async () => {

@@ -1,6 +1,6 @@
 import type { SurveySession } from '../db/surveys';
 import { exportPL } from '../i18n/surveyPL';
-import { buildColumns, toCsv } from './csv';
+import { EXPORT_META_COLUMNS, buildColumns, scoreColumn, toCsv } from './csv';
 import { answersJsonl } from './jsonl';
 import { formatScore, scoreDetails, scores } from './score';
 import type { Answers, Survey } from './types';
@@ -74,13 +74,14 @@ export function exportData({surveys,rows}:ReturnType<typeof exportScope>, format
   const combined = surveys.length>1;
   const columns = surveys.flatMap(s=>[
     ...buildColumns(s.sections,labels).map(c=>({...c, surveyId:s.id})),
-    ...Object.entries(s.scales ?? {}).map(([name,scale])=>({surveyId:s.id, name:`wynik_${name}`,
+    ...Object.entries(s.scales ?? {}).map(([name,scale])=>({surveyId:s.id, name:scoreColumn(name),
       question:`Wynik skali ${name}`, values:`${scale.method}; puste = brak odpowiedzi potrzebnej do wyniku`,
       get:(a:Answers)=>formatScore(scores(s,a)[name])})),
   ].map(c=>({...c, name:combined ? `${s.id}.${c.name}` : c.name})));
-  const meta = [['id','ID ankiety','TEL-UUID lub SKAN-UUID']];
-  if (combined) meta.push(['survey','ID formatu ankiety',surveys.map(s=>s.id).join(' | ')]);
-  meta.push(['status','Status ankiety','zatwierdzona | szkic'],['zmieniono','Ostatnia zmiana','data i godzina UTC (ISO 8601)']);
+  const [ID,SURVEY,STATUS,CHANGED] = EXPORT_META_COLUMNS;
+  const meta = [[ID,'ID ankiety','TEL-UUID lub SKAN-UUID']];
+  if (combined) meta.push([SURVEY,'ID formatu ankiety',surveys.map(s=>s.id).join(' | ')]);
+  meta.push([STATUS,'Status ankiety','zatwierdzona | szkic'],[CHANGED,'Ostatnia zmiana','data i godzina UTC (ISO 8601)']);
   if (format==='opis') return toCsv([
     [labels.column,labels.question,labels.values], ...meta,
     ...columns.map(c=>[c.name,c.question,c.values]),

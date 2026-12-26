@@ -46,7 +46,6 @@ export function normalizeDefinition(raw: unknown) {
   const root=object(raw);
   if (!(fieldsPL.parts in root)) return raw;
   const title=text(root.ankieta);
-  let dateField:string|undefined;
   let sex:ChoiceItem|undefined;
   const sections:Section[]=list(root[fieldsPL.parts]).map((part,index)=>{
     const s=object(part);
@@ -77,7 +76,6 @@ export function normalizeDefinition(raw: unknown) {
         if (typeof q.wiersze!=='number') throw Error(`Brak liczby wierszy: ${base.text}`);
         items.push({...base,type:'table',rows:q.wiersze,columns:list(q.kolumny).map((value,i)=>({id:`c${i+1}`,label:text(value)}))});
       } else if (kind==='free-form'||kind==='number'||kind==='date') {
-        if (kind==='date' && !condition && !dateField) dateField=key;
         items.push({...base,type:kind==='free-form'?'text':kind,unit:q.jednostka===undefined?undefined:text(q.jednostka)});
       } else if (/^(single|multi)-selection(-with-free-form)?$/.test(kind)) {
         const item:ChoiceItem={...base,type:kind.startsWith('multi')?'multi':'single',
@@ -100,8 +98,9 @@ export function normalizeDefinition(raw: unknown) {
   });
   const scales:Record<string,{method:string}>|undefined=root.skale===undefined?undefined:
     Object.fromEntries(Object.entries(object(root.skale)).map(([name,s])=>[name,{method:text(object(s).metoda)}]));
+  // Bez dateField: format nie mówi, która data to dzień wypełnienia, więc każda data czeka na wybór z kalendarza.
   const normalized={format:'przestaw-survey',version:1,id:definitionId(root),revision:'1',title,
-    participant:{codeField:'participant',codePrefix:'P',codeDigits:4,dateField,carryOver:[]},sections,...(scales?{scales}:{})};
+    participant:{codeField:'participant',codePrefix:'P',codeDigits:4,carryOver:[]},sections,...(scales?{scales}:{})};
   parseSurvey(normalized);
   return normalized;
 }

@@ -6,6 +6,10 @@ type Column = { name: string; question: string; values: string; get: (a: Answers
 /** Teksty opisu kolumn w języku interfejsu. Program OCR (survey.py) tworzy ten sam opis z tekstami polskimi. */
 export type CodebookLabels = { column: string; question: string; values: string; text: string; number: string; checked: string };
 
+/** Kolumny eksportu przed odpowiedziami. Pytanie, dopisek ani komórka tabeli nie mogą mieć takiej nazwy. */
+export const EXPORT_META_COLUMNS = ['id', 'survey', 'status', 'zmieniono'] as const;
+export const scoreColumn = (scale: string) => `wynik_${scale}`;
+
 const str = (v: string | string[] | undefined) => (typeof v === 'string' ? v.trim() : '');
 // Wpisany tekst zaczynający się od = + - @ arkusz potraktowałby jak formułę.
 const freeText = (v: string | string[] | undefined) => str(v).replace(/^[=+\-@]/, "'$&");

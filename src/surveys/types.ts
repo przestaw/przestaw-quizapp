@@ -47,7 +47,9 @@ export type Participant = {
 /** Skala wyniku; `method` to nazwa funkcji z SCORE_METHODS (score.ts). */
 export type Scale = { method: string };
 
-export type Survey = { id: string; revision: string; title: string; participant: Participant; sections: Section[]; scales?: Record<string, Scale> };
+export type Survey = { id: string; revision: string; title: string; participant: Participant; sections: Section[]; scales?: Record<string, Scale>;
+  /** Starsza wersja formatu: tylko do zapisanych egzemplarzy, bez nowych ankiet i skanów. `title` = tytuł z pliku, bez dopisku wersji. */
+  archived?: { title: string } };
 
 /** Klucz → id odpowiedzi, lista id (wielokrotny wybór) albo wpisany tekst. */
 export type Answers = Record<string, string | string[]>;
