@@ -87,13 +87,15 @@ try {
     db.exec(`CREATE TABLE user_stats (xp INTEGER, streak_days INTEGER, last_active_date TEXT);
       INSERT INTO user_stats VALUES (70, 3, '2026-12-22');
       CREATE TABLE enrollments (course_id TEXT PRIMARY KEY, enrolled_at INTEGER);
+      CREATE TABLE question_state (question_id TEXT PRIMARY KEY);
+      CREATE TABLE answer_log (question_id TEXT, is_correct INTEGER, chosen_options TEXT);
       INSERT INTO enrollments VALUES ('demo', 1);
       PRAGMA user_version = 1;`);
     const upgrade = () => db.exec(migrationSql(db.prepare('PRAGMA user_version').get().user_version));
     upgrade();
     db.exec("INSERT INTO settings VALUES ('lang', 'en')");
     upgrade();
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'exam_records'").get().n, 1);
     assert.equal(db.prepare('SELECT xp FROM user_stats').get().xp, 70);
     assert.equal(db.prepare('SELECT last_goal_date FROM user_stats').get().last_goal_date, '2026-12-22');
@@ -103,16 +105,31 @@ try {
     assert.throws(() => migrationSql(undefined), /user.db/);
     db.close();
 
-    // v2 → v3: dochodzi tylko tabela exam_records, historia prób zostaje.
+    // v2 → v4: dochodzi tabela exam_records, historia prób zostaje.
     const v2 = new DatabaseSync(':memory:');
     v2.exec(migrationSql(0));
-    v2.exec(`DROP TABLE exam_records; PRAGMA user_version = 2;
+    v2.exec(`DROP TABLE exam_records; ALTER TABLE question_state DROP COLUMN wrong_choice; PRAGMA user_version = 2;
       INSERT INTO quiz_attempts (kind, started_at, completed_at, score, total_questions) VALUES ('exam', 1, 2, 3, 4);`);
     v2.exec(migrationSql(2));
-    assert.equal(v2.prepare('PRAGMA user_version').get().user_version, 3);
+    assert.equal(v2.prepare('PRAGMA user_version').get().user_version, 4);
     assert.equal(v2.prepare('SELECT score FROM quiz_attempts').get().score, 3);
     assert.equal(v2.prepare('SELECT COUNT(*) AS n FROM exam_records').get().n, 0);
     v2.close();
+  });
+
+  test('v3 → v4: Anki uwzględnia udokumentowane błędy, nie zgaduje wyborów z pustej historii', () => {
+    const { migrationSql } = require(join(out, 'user', 'schema.js'));
+    const db = new DatabaseSync(':memory:');
+    db.exec(migrationSql(0));
+    db.exec(`ALTER TABLE question_state DROP COLUMN wrong_choice; PRAGMA user_version = 3;
+      INSERT INTO quiz_attempts (kind, started_at) VALUES ('exam', 1);
+      INSERT INTO question_state (question_id, updated_at, wrong_count) VALUES ('skip',1,1),('wrong',1,1),('ok',1,0);
+      INSERT INTO answer_log (attempt_id,question_id,is_correct,chosen_options,answered_at)
+        VALUES (1,'skip',0,'[]',1),(1,'wrong',0,'["b"]',1),(1,'ok',1,'["a"]',1);`);
+    db.exec(migrationSql(3));
+    assert.deepEqual(db.prepare('SELECT question_id FROM question_state WHERE wrong_choice = 1').all().map(r=>r.question_id), ['wrong']);
+    assert.equal(db.prepare("SELECT wrong_count FROM question_state WHERE question_id = 'skip'").get().wrong_count, 1);
+    db.close();
   });
 
   test('dayKey / addDays przez granicę miesiąca, roku i lutego', () => {

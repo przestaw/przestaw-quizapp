@@ -29,7 +29,7 @@ export function surveyResultFiles(
       files.push({ name: exportName(survey.title, when, '.jsonl'), mime: 'application/jsonl', content: exportData(scope, 'jsonl'), count: split.ok.length });
     } else {
       files.push({ name: exportName(survey.title, when, '.csv'), mime: 'text/csv', content: exportData(scope, 'csv'), count: split.ok.length });
-      files.push({ name: exportName(`${survey.title} opis kolumn`, when, '.csv'), mime: 'text/csv', content: exportData(scope, 'opis'), count: 0 });
+      files.push({ name: exportName(survey.title, when, '-opis-kolumn.csv'), mime: 'text/csv', content: exportData(scope, 'opis'), count: 0 });
     }
   }
   return { files, skipped };
@@ -40,6 +40,6 @@ export function surveyDefinitionFiles(surveys: Survey[], when = new Date()): Exp
   return surveys.map((survey) => {
     const { archived, ...plain } = survey;
     const content = JSON.stringify({ format: SURVEY_FORMAT, version: SURVEY_FORMAT_VERSION, ...plain, title: archived?.title ?? survey.title }, null, 2);
-    return { name: exportName(survey.title, when, '.json'), mime: 'application/json', content, count: 1 };
+    return { name: exportName(survey.title, when, '-format.json'), mime: 'application/json', content, count: 1 };
   });
 }

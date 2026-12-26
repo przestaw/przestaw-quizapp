@@ -116,7 +116,7 @@ export const en: Record<Key, string> = {
   'settings.instantAnswer': 'Answer on tap',
   'settings.instantAnswerDesc': 'In single-choice questions, tapping an option checks it immediately. Off: confirm with the button. Multiple-choice questions always need the button.',
   'settings.saveExams': 'Save exam runs',
-  'settings.saveExamsDesc': 'After an exam, the phone keeps the order of questions and answers, your choices, the correct answers and skipped questions (for export). Off: only the score is kept.',
+  'settings.saveExamsDesc': 'Save question and option order, your choices, correct answers and skipped questions for export. When off, the app still keeps your score, XP and whether you got each question right for review, but not your choices.',
   'settings.accent': 'Accent colour',
   'settings.accentDesc': 'Colour of section headings, buttons and highlights.',
   'settings.data': 'Data',

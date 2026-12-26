@@ -353,7 +353,7 @@ export function recordAnswers(inputs: AnswerInput[], expectedExamSize?: number, 
         if (input.attemptId !== attemptId) throw new Error('recordAnswers: różne próby');
         if (seen.has(input.questionId)) throw new Error('recordAnswers: powtórzona odpowiedź');
         seen.add(input.questionId);
-        results.push(await writeAnswer(exam && !record ? { ...input, chosen: [] } : input));
+        results.push(await writeAnswer(input, !exam || !!record));
       }
       if (exam) {
         const now = new Date();
@@ -370,7 +370,7 @@ export function recordAnswers(inputs: AnswerInput[], expectedExamSize?: number, 
     }
     return { results, summary };
 
-    async function writeAnswer(input: AnswerInput): Promise<AnswerResult> {
+    async function writeAnswer(input: AnswerInput, keepChoices: boolean): Promise<AnswerResult> {
       const now = input.now ?? new Date();
       const today = dayKey(now);
       const prevRow = await db.getFirstAsync<StateRow>(`SELECT ${STATE_COLUMNS} FROM question_state WHERE question_id = ?`, [input.questionId]);
@@ -379,13 +379,15 @@ export function recordAnswers(inputs: AnswerInput[], expectedExamSize?: number, 
       const scheduleChanged = !(prev.lastAnsweredAt != null && dayKey(new Date(prev.lastAnsweredAt)) === today);
 
       await db.runAsync(
-        `INSERT INTO question_state (question_id, streak_correct, last_correct, seen_count, wrong_count, last_answered_at, interval_days, due_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO question_state (question_id, streak_correct, last_correct, seen_count, wrong_count, wrong_choice, last_answered_at, interval_days, due_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(question_id) DO UPDATE SET
            streak_correct = excluded.streak_correct, last_correct = excluded.last_correct, seen_count = excluded.seen_count,
-           wrong_count = excluded.wrong_count, last_answered_at = excluded.last_answered_at, interval_days = excluded.interval_days,
+           wrong_count = excluded.wrong_count, wrong_choice = MAX(question_state.wrong_choice, excluded.wrong_choice),
+           last_answered_at = excluded.last_answered_at, interval_days = excluded.interval_days,
            due_at = excluded.due_at, updated_at = excluded.updated_at`,
-        [input.questionId, next.streakCorrect, next.lastCorrect ? 1 : 0, next.seenCount, next.wrongCount, next.lastAnsweredAt, next.intervalDays, next.dueAt, now.getTime()],
+        [input.questionId, next.streakCorrect, next.lastCorrect ? 1 : 0, next.seenCount, next.wrongCount,
+          !input.correct && input.chosen.length > 0 ? 1 : 0, next.lastAnsweredAt, next.intervalDays, next.dueAt, now.getTime()],
       );
 
       const stats = await db.getFirstAsync<StatsRow>(STATS_SQL);
@@ -398,7 +400,7 @@ export function recordAnswers(inputs: AnswerInput[], expectedExamSize?: number, 
 
       await db.runAsync(
         'INSERT INTO answer_log (attempt_id, question_id, module_id, is_correct, chosen_options, answered_at, xp) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [input.attemptId, input.questionId, input.moduleId, input.correct ? 1 : 0, JSON.stringify(input.chosen), now.getTime(), xpGained],
+        [input.attemptId, input.questionId, input.moduleId, input.correct ? 1 : 0, keepChoices ? JSON.stringify(input.chosen) : '[]', now.getTime(), xpGained],
       );
       await db.runAsync('INSERT INTO daily_xp (date, xp) VALUES (?, ?) ON CONFLICT(date) DO UPDATE SET xp = xp + excluded.xp', [today, xpGained]);
 
@@ -553,13 +555,13 @@ export async function getSkippedInExams(courseId: string): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-/** Podane pytania, na które użytkownik choć raz odpowiedział błędnie (question_state.wrong_count > 0). */
+/** Błędny wybór choć raz. Pominięcie obniża wynik, ale samo nie dodaje pytania do fiszek z błędami. */
 export async function getWrongIds(ids: string[]): Promise<string[]> {
   const u = uniq(ids);
   if (u.length === 0) return [];
   const db = await getDb();
   const rows = await db.getAllAsync<{ question_id: string }>(
-    'SELECT question_id FROM question_state WHERE wrong_count > 0 AND question_id IN (SELECT value FROM json_each(?))',
+    'SELECT question_id FROM question_state WHERE wrong_choice = 1 AND question_id IN (SELECT value FROM json_each(?))',
     [JSON.stringify(u)],
   );
   return rows.map((r) => r.question_id);

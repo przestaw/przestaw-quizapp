@@ -361,8 +361,15 @@ try {
   assert.ok(record.finishedAt >= 1000);
   assert.deepEqual(await user.getExamRecords('other'), []);
   assert.deepEqual(await user.getSkippedInExams('demo'), ['q4']);
-  assert.deepEqual((await user.getWrongIds(['q1', 'q2', 'q3', 'q4'])).sort(), ['q2', 'q4']);
+  assert.deepEqual(await user.getWrongIds(['q1', 'q2', 'q3', 'q4']), []);
   settings.saveExams = false;
+  const exam3 = await session('exam', [{id:'q1'}, {id:'q2'}]);
+  await finishSession(exam3, q.finalize(q.select(q.createExamQueue(ids(2)), 'q1', ['b'])));
+  assert.deepEqual(chosen(exam3.attemptId), ['[]', '[]']);
+  assert.deepEqual(await user.getWrongIds(['q1','q2']), ['q1']);
+  const repeat = await session('lesson', [{id:'q1'}]);
+  await answerQuestion(repeat, repeat.questions[0], ['a']);
+  assert.deepEqual(await user.getWrongIds(['q1','q2']), ['q1']);
   console.log('  ok  saveExams włączone: przebieg z kolejnością opcji, wyborem, poprawnymi i pominiętymi; ponowienie po błędzie liczy XP raz');
   passed++;
 

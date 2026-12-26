@@ -1,6 +1,8 @@
 import type { SurveySession } from '../db/surveys';
 import { exportPL } from '../i18n/surveyPL';
+import { dayKey } from '../user/srs';
 import { EXPORT_META_COLUMNS, buildColumns, scoreColumn, toCsv } from './csv';
+import { shortHash } from './definition';
 import { answersJsonl } from './jsonl';
 import { formatScore, scoreDetails, scoreKeys, scores } from './score';
 import type { Answers, Survey } from './types';
@@ -74,11 +76,20 @@ export function scoreProblems({skipped}:ReturnType<typeof exportScope>) {
 }
 
 /** Nazwa pliku z tytułu ankiety i daty, bez polskich znaków. */
-export function exportName(title:string, when:Date, ext:string) {
+export function exportName(title:string, when:Date, suffix:string) {
   const slug = title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[łŁ]/g,'l')
-    .replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40).toLowerCase() || 'ankiety';
-  const p = (n:number)=>String(n).padStart(2,'0');
-  return `${slug}-${when.getFullYear()}-${p(when.getMonth()+1)}-${p(when.getDate())}-${p(when.getHours())}${p(when.getMinutes())}${ext}`;
+    .replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase();
+  const name = slug && slug.length<=64 ? slug : `${slug.slice(0,55).replace(/-$/,'') || 'ankiety'}-${shortHash(title)}`;
+  return `${dayKey(when)}-${name}${suffix}`;
+}
+
+export function availableExportName(name:string, used:Set<string>) {
+  const dot=name.lastIndexOf('.');
+  if (dot<1) throw Error('Brak rozszerzenia pliku eksportu.');
+  let candidate=name;
+  for (let n=2;used.has(candidate.toLowerCase());n++) candidate=`${name.slice(0,dot)}-${n}${name.slice(dot)}`;
+  used.add(candidate.toLowerCase());
+  return candidate;
 }
 
 export function exportData({surveys,rows}:ReturnType<typeof exportScope>, format:ExportFormat) {

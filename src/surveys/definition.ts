@@ -34,12 +34,16 @@ function options(q: Record<string,unknown>, withInput: boolean): SurveyOption[] 
   }));
 }
 
+export function shortHash(data:string) {
+  let hash = 2166136261;
+  for (let i=0;i<data.length;i++) hash = Math.imul(hash ^ data.charCodeAt(i),16777619);
+  return (hash>>>0).toString(16);
+}
+
 // Zmiana definicji bez jawnych identyfikatorów tworzy osobny format, nie zmienia dawnych odpowiedzi.
 function definitionId(raw: unknown) {
   const data = JSON.stringify(raw);
-  let hash = 2166136261;
-  for (let i=0;i<data.length;i++) hash = Math.imul(hash ^ data.charCodeAt(i),16777619);
-  return `form-${(hash>>>0).toString(16)}-${data.length}`;
+  return `form-${shortHash(data)}-${data.length}`;
 }
 
 export function normalizeDefinition(raw: unknown) {

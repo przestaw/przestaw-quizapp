@@ -1,7 +1,7 @@
 // Zmiana schematu user.db wymaga migracji i podbicia SCHEMA_VERSION.
 
 /** Wersja schematu zapisywana w `PRAGMA user_version`. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const MIGRATE_V1 = `
 ALTER TABLE user_stats ADD COLUMN last_goal_date TEXT;
@@ -25,12 +25,20 @@ CREATE TABLE exam_records (
 CREATE INDEX idx_exam_records_course ON exam_records(course_id);
 `;
 
+// Starsze egzaminy bez zapisu przebiegu mają [] zarówno dla błędów, jak i pominięć.
+const MIGRATE_V3 = `
+ALTER TABLE question_state ADD COLUMN wrong_choice INTEGER NOT NULL DEFAULT 0;
+UPDATE question_state SET wrong_choice = 1 WHERE question_id IN (
+  SELECT question_id FROM answer_log WHERE is_correct = 0 AND chosen_options <> '[]'
+);
+`;
+
 export function migrationSql(version: number | undefined): string {
   if (version === SCHEMA_VERSION) return '';
-  if (version !== 0 && version !== 1 && version !== 2) {
+  if (version !== 0 && version !== 1 && version !== 2 && version !== 3) {
     throw new Error(`user.db: wersja ${version}, oczekiwano ${SCHEMA_VERSION}, a migracje nie istnieją`);
   }
-  const steps = version === 0 ? SCHEMA_SQL : `${version === 1 ? MIGRATE_V1 : ''}${EXAM_RECORDS_SQL}`;
+  const steps = version === 0 ? SCHEMA_SQL : `${version === 1 ? MIGRATE_V1 : ''}${version < 3 ? EXAM_RECORDS_SQL : ''}${MIGRATE_V3}`;
   return `${steps}\nPRAGMA user_version = ${SCHEMA_VERSION};`;
 }
 
@@ -64,6 +72,7 @@ CREATE TABLE question_state (
   last_correct     INTEGER,
   seen_count       INTEGER NOT NULL DEFAULT 0,
   wrong_count      INTEGER NOT NULL DEFAULT 0,
+  wrong_choice     INTEGER NOT NULL DEFAULT 0,
   last_answered_at INTEGER,
   interval_days    INTEGER NOT NULL DEFAULT 0,
   due_at           TEXT,

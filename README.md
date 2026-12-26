@@ -21,16 +21,24 @@ więc Run działa bez Metro. Do szybkiej pracy z hot reload usuń tę linię i u
 
 ## Eksport i zapis egzaminów
 
-- Ustawienie „Zapisuj przebieg egzaminów” (`saveExams`, domyślnie wyłączone). Wyłączone: egzamin zapisuje wynik, XP i powtórki,
-  a w `answer_log` ma `chosen_options = '[]'`. Włączone: w tej samej transakcji powstaje wiersz `exam_records` (user.db v3)
+- Ustawienie „Zapisuj przebieg egzaminów” (`saveExams`, domyślnie wyłączone). Wyłączone: egzamin zapisuje wynik, XP, poprawność odpowiedzi na każde pytanie i powtórki,
+  a w `answer_log` ma `chosen_options = '[]'`. Włączone: w tej samej transakcji powstaje wiersz `exam_records`
   z czasem rozpoczęcia i końca, wersją treści, kursem, kolejnością pytań i pokazanych opcji, wyborem, poprawnymi i pominiętymi.
 - Ekran „Eksport” w menu (`src/app/export.tsx`): pytania kursu do Anki `.apkg` (wszystkie, z błędami albo pominięte
   w zapisanych egzaminach, z grafikami), zapisane egzaminy (JSONL, CSV), wyniki ankiet (CSV z opisem kolumn, JSONL)
   i definicje ankiet (JSON `przestaw-survey`). Pozycje nauki są widoczne przy włączonej nauce, ankiet przy włączonych ankietach.
   Plik trafia do katalogu wybranego w systemowym oknie; anulowanie niczego nie zapisuje. Sesje ankiet bez odpowiedzi
   w widocznym punktowanym pytaniu nie są eksportowane, a ekran podaje je z powodem.
+- „Tylko z błędami” oznacza co najmniej jeden błędny wybór. Samo pominięcie nadal obniża wynik egzaminu, ale nie dodaje pytania do tej talii.
+  Przy aktualizacji do `user.db` v4 aplikacja uwzględnia starsze błędy tylko wtedy, gdy zapisano wybrane opcje.
+- Domyślna nazwa eksportu to `RRRR-MM-DD-tytul.ext`. Gdy nazwa jest zajęta, aplikacja dodaje numer przed rozszerzeniem.
 - `src/export/zip.ts` i `anki.ts` nie zależą od Expo (ZIP STORED z CRC-32, kolekcja Anki w schemacie 11);
   `npm run check:export` rozpakowuje wynik własnym parserem i sprawdza kolekcję w `node:sqlite`.
+
+## TODO: ankiety
+
+- Przenieść kreator ankiet z KotnikSurvey do QuizApp, zachowując obsługę bieżących definicji.
+- Dodać eksport ankiet do Anki po podglądzie i jawnym wyborze pól. Nie dołączać skanów ani uwag OCR.
 
 ## Motyw Przestaw
 

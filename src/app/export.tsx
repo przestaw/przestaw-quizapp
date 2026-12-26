@@ -8,7 +8,7 @@ import { examsCsv, examsJsonl } from '../export/exams';
 import { ankiPackage, pickDirectory, writeFile } from '../export/files';
 import { surveyDefinitionFiles, surveyResultFiles, type SkippedSession } from '../export/surveys';
 import { getSurveys, getSurveySessions, surveysEnabled } from '../surveys';
-import { exportName } from '../surveys/export';
+import { availableExportName, exportName } from '../surveys/export';
 import { useAccent } from '../lib/settings';
 import { APP_CONFIG } from '@quiz/appConfig';
 import { colors, font, spacing } from '@quiz/theme';
@@ -105,7 +105,11 @@ export default function Export() {
       }
       const dir = await pickDirectory();
       if (!dir) return;
-      for (const f of files) writeFile(dir, f.name, f.mime, f.content);
+      const used = new Set(dir.info().files?.map((name) => name.toLowerCase()));
+      for (const f of files) {
+        f.name = availableExportName(f.name, used);
+        writeFile(dir, f.name, f.mime, f.content);
+      }
       setOutcome({ files: files.map(({ name, count, media }) => ({ name, count, media })), skipped });
     } catch (e) {
       Alert.alert(tNow('export.error'), message(e));

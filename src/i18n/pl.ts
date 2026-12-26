@@ -121,7 +121,7 @@ export const pl = {
   'settings.instantAnswer': 'Zatwierdzaj odpowiedź od razu po wyborze',
   'settings.instantAnswerDesc': 'W pytaniach jednokrotnego wyboru dotknięcie opcji od razu ją sprawdza. W pytaniach wielokrotnego wyboru oraz na egzaminie zawsze zatwierdzasz przyciskiem.',
   'settings.saveExams': 'Zapisuj przebieg egzaminów',
-  'settings.saveExamsDesc': 'Po egzaminie telefon zapamięta kolejność pytań i odpowiedzi, Twoje wybory, poprawne odpowiedzi i pytania pominięte (do eksportu). Wyłączone: zostaje tylko wynik.',
+  'settings.saveExamsDesc': 'Zapisuj kolejność pytań i opcji, wybrane i poprawne odpowiedzi oraz pominięcia do eksportu. Po wyłączeniu nadal zapisujemy wynik, XP i poprawność odpowiedzi na każde pytanie do powtórek, ale nie wybrane opcje.',
   'settings.accent': 'Kolor wiodący',
   'settings.accentDesc': 'Kolor nagłówków sekcji, przycisków i wyróżnień.',
   'settings.data': 'Dane i postępy',
