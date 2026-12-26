@@ -5,6 +5,7 @@
     "paths": {
       "@quiz/theme": ["./src/theme/theme"],
       "@quiz/contentVersion": ["./src/db/contentVersion"],
+      "@quiz/appConfig": ["./src/config/appConfig"],
       "@quiz/assets/*": ["./assets/*"]
     }
   },
