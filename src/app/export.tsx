@@ -105,7 +105,11 @@ export default function Export() {
       }
       const dir = await pickDirectory();
       if (!dir) return;
-      const used = new Set(dir.info().files?.map((name) => name.toLowerCase()));
+      // Na Androidzie info() oblicza też rozmiar całego drzewa katalogów.
+      const used = new Set(dir.list().map((entry) => {
+        const uri = decodeURIComponent(entry.uri);
+        return uri.slice(uri.lastIndexOf('/') + 1).toLowerCase();
+      }));
       for (const f of files) {
         f.name = availableExportName(f.name, used);
         writeFile(dir, f.name, f.mime, f.content);
