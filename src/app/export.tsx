@@ -5,7 +5,7 @@ import { Button, Chips, Field, Panel, SectionBar } from '../components/ui';
 import { tNow, useT, type Key } from '../i18n';
 import { getCourseList, getExamRecords, getExportQuestions, type QuestionFilter } from '../learning';
 import { examsCsv, examsJsonl } from '../export/exams';
-import { ankiPackage, pickDirectory, writeFile } from '../export/files';
+import { ankiPackage, existingNames, pickDirectory, writeFile } from '../export/files';
 import { surveyDefinitionFiles, surveyResultFiles, type SkippedSession } from '../export/surveys';
 import { getSurveys, getSurveySessions, surveysEnabled } from '../surveys';
 import { availableExportName, exportName } from '../surveys/export';
@@ -105,16 +105,14 @@ export default function Export() {
       }
       const dir = await pickDirectory();
       if (!dir) return;
-      // Na Androidzie info() oblicza też rozmiar całego drzewa katalogów.
-      const used = new Set(dir.list().map((entry) => {
-        const uri = decodeURIComponent(entry.uri);
-        return uri.slice(uri.lastIndexOf('/') + 1).toLowerCase();
-      }));
+      const used = await existingNames(dir);
+      const saved: Saved[] = [];
       for (const f of files) {
-        f.name = availableExportName(f.name, used);
-        writeFile(dir, f.name, f.mime, f.content);
+        const name = await writeFile(dir, availableExportName(f.name, used), f.mime, f.content);
+        if (name) used.add(name.toLowerCase());
+        saved.push({ name: name ?? t('export.unknownName'), count: f.count, media: f.media });
       }
-      setOutcome({ files: files.map(({ name, count, media }) => ({ name, count, media })), skipped });
+      setOutcome({ files: saved, skipped });
     } catch (e) {
       Alert.alert(tNow('export.error'), message(e));
     } finally {
@@ -168,8 +166,8 @@ export default function Export() {
         <>
           <SectionBar title={t('export.saved', { n: outcome.files.length })} />
           <Panel style={{ gap: spacing.xs }}>
-            {outcome.files.map((f) => (
-              <View key={f.name}>
+            {outcome.files.map((f, index) => (
+              <View key={index}>
                 <Text style={styles.file}>{f.name}</Text>
                 {f.count > 0 && (
                   <Text style={styles.small}>

@@ -1,6 +1,7 @@
 // Zapis eksportów na telefonie: wybór folderu (Android SAF), talia Anki budowana w SQLite w cache, pliki tekstowe.
 import { Directory, File, Paths } from 'expo-file-system';
 import * as SQLite from 'expo-sqlite';
+import { NativeModules } from 'react-native';
 import { getImageBytes, type QuestionFilter } from '../learning';
 import type { Question } from '../db/types';
 import { ANKI_SCHEMA, ankiCollection, ankiNote, buildApkg, mediaName, noteImageIds, type AnkiMedia } from './anki';
@@ -17,8 +18,22 @@ export async function pickDirectory(): Promise<Directory | null> {
   }
 }
 
-export function writeFile(dir: Directory, name: string, mime: string, content: string | Uint8Array): void {
-  dir.createFile(name, mime).write(content);
+const names: { read(uri: string, children: boolean): Promise<string[]> } = NativeModules.ExportNames;
+
+export async function existingNames(dir: Directory) {
+  return new Set((await names.read(dir.uri, true)).map((name) => name.toLowerCase()));
+}
+
+export async function writeFile(dir: Directory, name: string, mime: string, content: string | Uint8Array): Promise<string | null> {
+  const file = dir.createFile(name, mime);
+  file.write(content);
+  try {
+    const [saved] = await names.read(file.uri, false);
+    return saved || null;
+  } catch (e) {
+    console.warn('ExportNames', e);
+    return null;
+  }
 }
 
 /** Paczka .apkg z pytań: kolekcja SQLite powstaje w cache, potem trafia do ZIP razem z grafikami z content.db. */

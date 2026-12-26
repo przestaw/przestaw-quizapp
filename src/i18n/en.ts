@@ -183,6 +183,7 @@ export const en: Record<Key, string> = {
   'export.destinationDesc': 'You pick the folder after tapping “Save”. Cancelling saves nothing.',
   'export.save': 'Save',
   'export.saved': 'Saved files: {n}',
+  'export.unknownName': 'File saved, but its name could not be read.',
   'export.records': 'records: {n}',
   'export.media': 'images: {n}',
   'export.skipped': 'Skipped: {n}',

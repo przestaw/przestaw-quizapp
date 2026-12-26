@@ -32,6 +32,7 @@ więc Run działa bez Metro. Do szybkiej pracy z hot reload usuń tę linię i u
 - „Tylko z błędami” oznacza co najmniej jeden błędny wybór. Samo pominięcie nadal obniża wynik egzaminu, ale nie dodaje pytania do tej talii.
   Przy aktualizacji do `user.db` v4 aplikacja uwzględnia starsze błędy tylko wtedy, gdy zapisano wybrane opcje.
 - Domyślna nazwa eksportu to `RRRR-MM-DD-tytul.ext`. Gdy nazwa jest zajęta, aplikacja dodaje numer przed rozszerzeniem.
+  W aplikacjach z ekranem Eksport moduł Android `ExportNamesPackage` odczytuje nazwy z wybranego folderu i po zapisie z dokumentu, także gdy URI nie zawiera nazwy.
 - `src/export/zip.ts` i `anki.ts` nie zależą od Expo (ZIP STORED z CRC-32, kolekcja Anki w schemacie 11);
   `npm run check:export` rozpakowuje wynik własnym parserem i sprawdza kolekcję w `node:sqlite`.
 

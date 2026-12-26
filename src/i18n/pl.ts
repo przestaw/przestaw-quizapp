@@ -190,6 +190,7 @@ export const pl = {
   'export.destinationDesc': 'Folder wybierasz po dotknięciu „Zapisz”. Anulowanie wyboru niczego nie zapisuje.',
   'export.save': 'Zapisz',
   'export.saved': 'Zapisane pliki: {n}',
+  'export.unknownName': 'Zapisano plik, ale nie udało się odczytać jego nazwy.',
   'export.records': 'rekordów: {n}',
   'export.media': 'grafik: {n}',
   'export.skipped': 'Pominięte: {n}',
