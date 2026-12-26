@@ -184,6 +184,7 @@ export const en: Record<Key, string> = {
   'export.save': 'Save',
   'export.saved': 'Saved files: {n}',
   'export.unknownName': 'File saved, but its name could not be read.',
+  'export.incompleteFolder': 'The file list is incomplete. Try again or choose another folder.',
   'export.records': 'records: {n}',
   'export.media': 'images: {n}',
   'export.skipped': 'Skipped: {n}',

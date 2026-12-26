@@ -191,6 +191,7 @@ export const pl = {
   'export.save': 'Zapisz',
   'export.saved': 'Zapisane pliki: {n}',
   'export.unknownName': 'Zapisano plik, ale nie udało się odczytać jego nazwy.',
+  'export.incompleteFolder': 'Nie udało się pobrać pełnej listy plików. Spróbuj ponownie lub wybierz inny folder.',
   'export.records': 'rekordów: {n}',
   'export.media': 'grafik: {n}',
   'export.skipped': 'Pominięte: {n}',

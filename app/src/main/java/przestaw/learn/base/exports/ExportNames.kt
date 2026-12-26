@@ -31,6 +31,11 @@ class ExportNames(private val context: ReactApplicationContext) : ReactContextBa
             val names = Arguments.createArray()
             val cursor = context.contentResolver.query(target, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             requireNotNull(cursor) { "Document provider unavailable" }.use {
+                val extras = it.extras
+                if (extras.getBoolean(DocumentsContract.EXTRA_LOADING) || extras.containsKey(DocumentsContract.EXTRA_ERROR)) {
+                    promise.reject("EXPORT_INCOMPLETE", "Document provider returned an incomplete result")
+                    return
+                }
                 val column = it.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)
                 while (it.moveToNext()) names.pushString(requireNotNull(it.getString(column)))
             }

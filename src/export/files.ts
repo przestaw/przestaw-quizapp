@@ -2,6 +2,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import * as SQLite from 'expo-sqlite';
 import { NativeModules } from 'react-native';
+import { tNow } from '../i18n';
 import { getImageBytes, type QuestionFilter } from '../learning';
 import type { Question } from '../db/types';
 import { ANKI_SCHEMA, ankiCollection, ankiNote, buildApkg, mediaName, noteImageIds, type AnkiMedia } from './anki';
@@ -21,7 +22,14 @@ export async function pickDirectory(): Promise<Directory | null> {
 const names: { read(uri: string, children: boolean): Promise<string[]> } = NativeModules.ExportNames;
 
 export async function existingNames(dir: Directory) {
-  return new Set((await names.read(dir.uri, true)).map((name) => name.toLowerCase()));
+  try {
+    return new Set((await names.read(dir.uri, true)).map((name) => name.toLowerCase()));
+  } catch (e) {
+    if (e && typeof e === 'object' && 'code' in e && e.code === 'EXPORT_INCOMPLETE') {
+      throw new Error(tNow('export.incompleteFolder'));
+    }
+    throw e;
+  }
 }
 
 export async function writeFile(dir: Directory, name: string, mime: string, content: string | Uint8Array): Promise<string | null> {
