@@ -1,5 +1,5 @@
-import { EXPORT_META_COLUMNS, buildColumns, scoreColumn } from './csv';
-import { SCORE_METHODS } from './score';
+import { EXPORT_META_COLUMNS, buildColumns, scoreColumn, scoreKey } from './csv';
+import { SCORE_METHODS, scoreKeys } from './score';
 import type { ChoiceItem, Item, ItemScore, Participant, Scale, Section, ShowIf, Survey, SurveyOption } from './types';
 
 // Walidacja definicji ankiety (format `przestaw-survey`, doc/ANKIETY.md). Błąd zatrzymuje start z nazwą pola.
@@ -83,11 +83,15 @@ function option(raw: unknown, path: string): SurveyOption {
 
 function score(raw: unknown, path: string, options: number): ItemScore {
   const o = obj(raw, path);
-  onlyKeys(o, path, ['scale', 'points', 'pair', 'whenHidden']);
+  onlyKeys(o, path, ['scale', 'subscale', 'points', 'pair', 'whenHidden']);
   const points = list(o, 'points', path);
   if (points.length !== options || points.some((p) => typeof p !== 'number' || !Number.isFinite(p)))
     fail(`${path}.points`, `expected ${options} numbers, one per option`);
   const out: ItemScore = { scale: str(o, 'scale', path), points: points as number[] };
+  if (o.subscale !== undefined) {
+    out.subscale = str(o, 'subscale', path);
+    if (!out.subscale.trim()) fail(`${path}.subscale`, 'empty subscale name');
+  }
   if (o.pair !== undefined) out.pair = str(o, 'pair', path);
   if (o.whenHidden !== undefined) {
     if (o.whenHidden !== 'zero' && o.whenHidden !== 'skip') fail(`${path}.whenHidden`, 'expected "zero" or "skip"');
@@ -122,6 +126,11 @@ function scales(raw: unknown, path: string, all: Item[]): Record<string, Scale> 
   for (const [pair, items] of pairs) {
     if (items.length < 2) fail(`${path} pair "${pair}"`, `only one question ("${items[0].id}")`);
     if (items.some((i) => i.score.scale !== items[0].score.scale)) fail(`${path} pair "${pair}"`, 'questions belong to different scales');
+    if (items.some((i) => i.score.subscale !== items[0].score.subscale)) fail(`${path} pair "${pair}"`, 'questions belong to different subscales');
+  }
+  for (const i of scored) {
+    const key = i.score.subscale === undefined ? undefined : scoreKey(i.score.scale, i.score.subscale);
+    if (key !== undefined && key in out) fail(`${path} item "${i.id}".score.subscale`, `result "${key}" collides with a scale name`);
   }
   return out;
 }
@@ -247,7 +256,7 @@ export function parseSurveys(raw: readonly unknown[]): Survey[] {
  * nie przy odczycie: format zapisany przed tą regułą nie może zablokować listy ankiet.
  */
 export function checkExportColumns(s: Survey) {
-  unique([...EXPORT_META_COLUMNS, ...buildColumns(s.sections).map((c) => c.name), ...Object.keys(s.scales ?? {}).map(scoreColumn)],
+  unique([...EXPORT_META_COLUMNS, ...buildColumns(s.sections).map((c) => c.name), ...scoreKeys(s).map((k) => scoreColumn(k.key))],
     `Survey "${s.id}" CSV columns`);
 }
 

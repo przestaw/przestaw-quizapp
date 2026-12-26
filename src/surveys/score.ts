@@ -1,3 +1,4 @@
+import { scoreKey } from './csv';
 import { isVisible, selectedIds } from './logic';
 import type { Answers, ChoiceItem, Item, ItemScore, Survey } from './types';
 
@@ -38,30 +39,40 @@ function points(item: Scored, a: Answers, byId: Map<string, Item>): number | 'sk
   return index < 0 ? 'missing' : item.score.points[index];
 }
 
-/** Wynik każdej skali i pytania, których odpowiedzi brakuje do wyniku. */
-export function scoreDetails(survey: Survey, a: Answers): Record<string, { value: number | null; missing: string[] }> {
-  const out: Record<string, { value: number | null; missing: string[] }> = {};
+export type ScoreDetail = { value: number | null; missing: string[]; scale: string; subscale?: string };
+
+/** Wyniki w kolejności eksportu: skala, zaraz za nią jej podskale w kolejności pierwszego pytania. */
+export function scoreKeys(survey: Survey): { key: string; scale: string; subscale?: string }[] {
+  const items = scoredItems(survey);
+  return Object.keys(survey.scales ?? {}).flatMap((scale) => [
+    { key: scale, scale },
+    ...[...new Set(items.filter((i) => i.score.scale === scale && i.score.subscale !== undefined).map((i) => i.score.subscale!))]
+      .map((subscale) => ({ key: scoreKey(scale, subscale), scale, subscale })),
+  ]);
+}
+
+/** Wynik każdej skali i podskali oraz pytania, których odpowiedzi brakuje do wyniku. */
+export function scoreDetails(survey: Survey, a: Answers): Record<string, ScoreDetail> {
+  const out: Record<string, ScoreDetail> = {};
   const items = scoredItems(survey);
   const byId = new Map(survey.sections.flatMap((s) => s.items).map((i) => [i.id, i]));
-  for (const [name, scale] of Object.entries(survey.scales ?? {})) {
-    const method = SCORE_METHODS[scale.method];
-    if (!method) throw new Error(`Unknown score method "${scale.method}"`);
+  for (const { key, scale, subscale } of scoreKeys(survey)) {
+    const method = SCORE_METHODS[survey.scales![scale].method];
+    if (!method) throw new Error(`Unknown score method "${survey.scales![scale].method}"`);
     const groups = new Map<string, number[]>();
     const missing = new Set<string>();
     for (const item of items) {
-      if (item.score.scale !== name) continue;
+      if (item.score.scale !== scale || (subscale !== undefined && item.score.subscale !== subscale)) continue;
       const p = points(item, a, byId);
       if (p === 'missing') missing.add(isVisible(item, a) ? item.id : item.showIf!.id);
       if (typeof p !== 'number') continue;
-      const key = item.score.pair ?? item.id;
-      groups.set(key, [...(groups.get(key) ?? []), p]);
+      const group = item.score.pair ?? item.id;
+      groups.set(group, [...(groups.get(group) ?? []), p]);
     }
-    out[name] = { value: missing.size ? null : method([...groups.values()]), missing: [...missing] };
+    out[key] = { value: missing.size ? null : method([...groups.values()]), missing: [...missing], scale, ...(subscale === undefined ? {} : { subscale }) };
   }
   return out;
 }
-
-/** Wynik każdej skali; `null`, gdy brakuje odpowiedzi potrzebnej do wyniku. */
 export function scores(survey: Survey, a: Answers): Record<string, number | null> {
   return Object.fromEntries(Object.entries(scoreDetails(survey, a)).map(([k, v]) => [k, v.value]));
 }

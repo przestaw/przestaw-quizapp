@@ -2,7 +2,7 @@ import type { SurveySession } from '../db/surveys';
 import { exportPL } from '../i18n/surveyPL';
 import { EXPORT_META_COLUMNS, buildColumns, scoreColumn, toCsv } from './csv';
 import { answersJsonl } from './jsonl';
-import { formatScore, scoreDetails, scores } from './score';
+import { formatScore, scoreDetails, scoreKeys, scores } from './score';
 import type { Answers, Survey } from './types';
 
 export const formats = ['csv','jsonl','json','opis'] as const;
@@ -29,10 +29,10 @@ export function rowLabel(survey:Survey, r:{id:string;answers:Answers}) {
   return `${shortId(r.id)} – ${value(name?.id) || value(survey.participant.codeField) || 'bez kodu'}`;
 }
 
-/** Odpowiedzi potrzebne do brakujących wyników skal, jako „część / pytanie”. */
+/** Odpowiedzi potrzebne do brakujących wyników skal, jako „część / pytanie”. Brak w podskali jest też brakiem skali. */
 export function missingForScores(s:Survey, answers:Answers) {
   const where = new Map(s.sections.flatMap(sec=>sec.items.map(i=>[i.id,{section:sec.id,text:`${sec.title} / ${i.text}`}])));
-  return Object.entries(scoreDetails(s,answers)).filter(([,d])=>d.value===null)
+  return Object.entries(scoreDetails(s,answers)).filter(([,d])=>d.value===null && d.subscale===undefined)
     .map(([name,d])=>({name,missing:d.missing.map(k=>({id:k,...where.get(k)!}))}));
 }
 
@@ -72,11 +72,15 @@ export function exportData({surveys,rows}:ReturnType<typeof exportScope>, format
   }
 
   const combined = surveys.length>1;
+  // Wszystkie wyniki wiersza liczą się raz, nie osobno dla każdej kolumny wyniku.
+  const rowScores = new WeakMap<Answers,Record<string,number|null>>();
+  const scoresOf = (s:Survey,a:Answers) => rowScores.get(a) ?? rowScores.set(a,scores(s,a)).get(a)!;
   const columns = surveys.flatMap(s=>[
     ...buildColumns(s.sections,labels).map(c=>({...c, surveyId:s.id})),
-    ...Object.entries(s.scales ?? {}).map(([name,scale])=>({surveyId:s.id, name:scoreColumn(name),
-      question:`Wynik skali ${name}`, values:`${scale.method}; puste = brak odpowiedzi potrzebnej do wyniku`,
-      get:(a:Answers)=>formatScore(scores(s,a)[name])})),
+    ...scoreKeys(s).map(({key,scale,subscale})=>({surveyId:s.id, name:scoreColumn(key),
+      question:subscale===undefined?`Wynik skali ${scale}`:`Wynik podskali ${subscale} (skala ${scale})`,
+      values:`${s.scales![scale].method}; puste = brak odpowiedzi potrzebnej do wyniku`,
+      get:(a:Answers)=>formatScore(scoresOf(s,a)[key])})),
   ].map(c=>({...c, name:combined ? `${s.id}.${c.name}` : c.name})));
   const [ID,SURVEY,STATUS,CHANGED] = EXPORT_META_COLUMNS;
   const meta = [[ID,'ID ankiety','TEL-UUID lub SKAN-UUID']];

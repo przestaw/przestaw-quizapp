@@ -66,8 +66,9 @@ export function normalizeDefinition(raw: unknown) {
       }
       const base={id:key,text:text(q.pytanie),optional:q[fieldsPL.optional]===true,showIf:condition};
       const kind=text(q.typ);
-      if (!('skala' in q) && ('punkty' in q || 'para' in q)) throw Error(`Punkty bez skali: ${base.text}`);
+      if (!('skala' in q) && ('punkty' in q || 'para' in q || 'podskala' in q)) throw Error(`Punkty bez skali: ${base.text}`);
       const score:ItemScore|undefined='skala' in q ? {scale:text(q.skala),points:list(q.punkty) as number[],
+        ...(q.podskala===undefined?{}:{subscale:text(q.podskala)}),
         ...(q.para===undefined?{}:{pair:text(q.para)}),
         // Pytanie dla drugiej płci nie liczy się do wyniku; ukryte przez odpowiedź pacjenta daje 0.
         ...('tylko dla' in q?{whenHidden:'skip' as const}:{})} : undefined;

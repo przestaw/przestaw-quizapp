@@ -20,6 +20,7 @@ type Base = {
 export type ItemScore = {
   scale: string;
   points: number[];
+  subscale?: string; // pytanie liczy się do skali i do tej podskali, tą samą metodą
   pair?: string; // pytania z tą samą parą tworzą jedną grupę (np. iloczyn w sum-of-products)
   whenHidden?: 'zero' | 'skip'; // pytanie ukryte przez warunek: 0 punktów (domyślnie) albo pominięte
 };

@@ -8,7 +8,9 @@ export type CodebookLabels = { column: string; question: string; values: string;
 
 /** Kolumny eksportu przed odpowiedziami. Pytanie, dopisek ani komórka tabeli nie mogą mieć takiej nazwy. */
 export const EXPORT_META_COLUMNS = ['id', 'survey', 'status', 'zmieniono'] as const;
-export const scoreColumn = (scale: string) => `wynik_${scale}`;
+/** Klucz wyniku: nazwa skali albo „skala_podskala”. */
+export const scoreKey = (scale: string, subscale?: string) => (subscale === undefined ? scale : `${scale}_${subscale}`);
+export const scoreColumn = (key: string) => `wynik_${key}`;
 
 const str = (v: string | string[] | undefined) => (typeof v === 'string' ? v.trim() : '');
 // Wpisany tekst zaczynający się od = + - @ arkusz potraktowałby jak formułę.
