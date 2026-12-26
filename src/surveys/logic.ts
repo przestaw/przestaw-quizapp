@@ -1,4 +1,4 @@
-import type { Answers, ChoiceItem, Item, Participant, QuestionItem, Section } from './types';
+import type { Answers, ChoiceItem, Item, Participant, QuestionItem, Section, Survey } from './types';
 
 /** Klucz dopisku przy odpowiedzi, np. „Inne: …”. */
 export const inputKey = (itemId: string, optionId: string) => `${itemId}__${optionId}`;
@@ -34,6 +34,16 @@ export function isValidDate(s: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
 }
 
+export function validateResponse(survey: Survey, a: Answers) {
+  if (!String(a[survey.participant.codeField] ?? '').trim()) throw Error('Uzupełnij kod uczestnika.');
+  for (const item of survey.sections.flatMap(s => s.items)) {
+    if (!isVisible(item, a)) continue;
+    const v = String(a[item.id] ?? '');
+    if (v && item.type === 'date' && !isValidDate(v)) throw Error(`Popraw datę: ${item.text}`);
+    if (v && item.type === 'number' && !/^\d+([.,]\d+)?$/.test(v)) throw Error(`Popraw liczbę: ${item.text}`);
+  }
+}
+
 export function isAnswered(item: QuestionItem, a: Answers): boolean {
   if (item.type === 'table') return true;
   const v = a[item.id];
@@ -66,4 +76,3 @@ export function nextCode(p: Participant, usedCodes: string[]): string {
   const max = Math.max(0, ...usedCodes.map((c) => Number(re.exec(c)?.[1] ?? 0)));
   return `${p.codePrefix}${String(max + 1).padStart(p.codeDigits, '0')}`;
 }
-

@@ -25,7 +25,13 @@ Wzorzec CSS i makiety są w submodule `theme/zensical_przestaw`. Aplikacja korzy
 
 ## Jako submoduł
 
-Klient buduje własny projekt Android. W konfiguracji Expo Router wskazuje `quizapp/src/app`.
+Klient buduje własny projekt Android. Klient nauki w konfiguracji Expo Router wskazuje `quizapp/src/app`.
 W `tsconfig.json` ustawia te same aliasy co demo, ale względem katalogu klienta:
-`@quiz/theme`, `@quiz/contentVersion` i `@quiz/assets/*`. Metro korzysta z zależności klienta,
+`@quiz/theme`, `@quiz/contentVersion`, `@quiz/appConfig` i `@quiz/assets/*`. Domyślne `src/config/appConfig.ts`
+włącza naukę bez ankiet. Wspólne trasy wymagają `@react-native-community/datetimepicker` 9.1.0 także przy ukrytej zakładce ankiet.
+Metro korzysta z zależności klienta,
 bez drugiej kopii Reacta z `quizapp/node_modules`. Dane klienta nie trafiają do tego repozytorium.
+
+Klient ankiet może używać własnych tras. `src/surveys/collection.ts` obsługuje formaty, szkice i zatwierdzanie,
+`definition.ts` przekształca polski format JSON, a `export.ts` generuje pliki pojedynczych lub wielu ankiet.
+Klient odpowiada za wybór pliku, OCR i zapis lub udostępnienie eksportu.

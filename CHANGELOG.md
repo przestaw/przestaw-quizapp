@@ -4,6 +4,12 @@ Historia wydań, od najnowszego. Każdy wpis odpowiada kamieniowi przepisanej hi
 
 ---
 
+## v0.4.0 (2026-12-26) — wspólny silnik nauki i ankiet
+
+- Domyślna aplikacja służy do nauki. Klient ankiet korzysta z formularzy, kalendarza, importu definicji, walidacji, punktacji i eksportu CSV, JSON i JSONL.
+- Moduł ankiet zapisuje szkice i zatwierdzone odpowiedzi w `surveys.db`. Odczyt skanów pozostaje po stronie klienta.
+- Wersja zawiera poprawki lekcji z 0.3.1.
+
 ## v0.3.1 (2026-12-26) — poprawki lekcji
 
 - Poprawna odpowiedź, której nie zaznaczono, ma zieloną obwódkę i opis „Poprawna, niezaznaczona”, bez wypełnienia i bez ✓. Czytnik ekranu nie nazywa jej już trafioną.

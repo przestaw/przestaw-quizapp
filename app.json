@@ -2,7 +2,7 @@
   "expo": {
     "name": "Przestaw QuizApp",
     "slug": "przestaw-quizapp",
-    "version": "0.3.1",
+    "version": "0.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "przestawquizapp",
@@ -10,7 +10,7 @@
     "backgroundColor": "#101010",
     "android": {
       "package": "przestaw.learn.base",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#101010",
         "foregroundImage": "./assets/android-icon-foreground.png",
