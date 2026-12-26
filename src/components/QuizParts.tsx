@@ -30,27 +30,31 @@ export function OptionCard({ option, index, selected, checked, onPress }: Option
   const t = useT();
   const accent = useAccent();
   const letter = String.fromCharCode(65 + index);
-  const right = checked && option.correct;
+  const right = checked && selected && option.correct;
+  const missed = checked && !selected && option.correct;
   const wrong = checked && selected && !option.correct;
   const letterBox = right
     ? { backgroundColor: colors.successBorder, borderColor: colors.successBorder, color: colors.successSoft }
     : wrong
       ? { backgroundColor: colors.errorBorder, borderColor: colors.errorBorder, color: colors.errorSoft }
-      : selected
-        ? { backgroundColor: accent.accentText, borderColor: accent.accentText, color: colors.bg }
-        : null;
+      : missed
+        ? { backgroundColor: 'transparent', borderColor: colors.successBorder, color: colors.successBorder }
+        : selected
+          ? { backgroundColor: accent.accentText, borderColor: accent.accentText, color: colors.bg }
+          : null;
   return (
     <Pressable
       onPress={onPress}
       testID={`quiz-option-${index}`}
       accessibilityRole="button"
-      accessibilityLabel={[letter, option.text, option.imageAlt, checked && t(right ? 'quiz.correct' : 'quiz.incorrect')].filter(Boolean).join(', ')}
+      accessibilityLabel={[letter, option.text, option.imageAlt, checked && t(right ? 'quiz.correct' : missed ? 'quiz.missed' : 'quiz.incorrect')].filter(Boolean).join(', ')}
       accessibilityState={{ selected, disabled: checked }}
       disabled={checked}
       style={[
         styles.option,
         selected && { borderColor: accent.accentText, backgroundColor: accent.bar },
         right && styles.optionRight,
+        missed && styles.optionMissed,
         wrong && styles.optionWrong,
       ]}
     >
@@ -60,6 +64,7 @@ export function OptionCard({ option, index, selected, checked, onPress }: Option
       </View>
       <View style={{ flex: 1, gap: spacing.sm }}>
         <OptionContent option={option} />
+        {missed && <Text style={styles.missed}>{t('quiz.missed')}</Text>}
       </View>
     </Pressable>
   );
@@ -69,7 +74,8 @@ export function OptionCard({ option, index, selected, checked, onPress }: Option
 export function ExplanationBlock({ text, images, lang, footer }: { text: string | null; images: ExplanationImage[]; lang?: string | null; footer?: ReactNode }) {
   const t = useT();
   const accent = useAccent();
-  if (!text && images.length === 0 && !footer) return null;
+  // Bez treści nie rysujemy pustej karty; stopka (np. „Zobacz w teorii”) sama decyduje, czy coś pokaże.
+  if (!text && images.length === 0) return <>{footer}</>;
   return (
     <View style={[styles.expl, { borderColor: accent.line }]}>
       <Text style={[styles.label, { color: accent.accentText }]}>{t('quiz.explanation')}</Text>
@@ -89,11 +95,14 @@ const styles = StyleSheet.create({
   option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, backgroundColor: colors.panelAlt, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card },
   // Po sprawdzeniu grubsza obramówka (2 px; padding pomniejszony, żeby karta nie rosła).
   optionRight: { borderColor: colors.successBorder, backgroundColor: colors.successSoft, borderWidth: 2, padding: spacing.md - 1 },
+  // Poprawna, której użytkownik nie zaznaczył: sama obwódka, bez wypełnienia i bez ✓.
+  optionMissed: { borderColor: colors.successBorder, borderWidth: 2, padding: spacing.md - 1 },
   optionWrong: { borderColor: colors.errorBorder, backgroundColor: colors.errorSoft, borderWidth: 2, padding: spacing.md - 1 },
   letter: { minWidth: 28, minHeight: 28, borderRadius: radius.badge, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   letterText: { color: colors.text, fontWeight: '700', fontSize: font.sm },
   mark: { position: 'absolute', right: -7, top: -8, width: 16, height: 16, lineHeight: 16, borderRadius: 8, backgroundColor: colors.bg, fontSize: 12, textAlign: 'center' },
   optionText: { color: colors.text, fontSize: font.sm, lineHeight: 20 },
+  missed: { color: colors.successBorder, fontSize: font.xs, fontWeight: '700' },
   expl: { backgroundColor: colors.panel, borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm },
   label: { fontFamily: 'monospace', fontSize: font.xs, fontWeight: '700', letterSpacing: 1 },
   text: { color: colors.text, fontSize: font.md, lineHeight: 24 },
