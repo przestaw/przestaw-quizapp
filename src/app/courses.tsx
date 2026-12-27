@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DbImage } from '../components/DbImage';
-import { Chips, SectionBar } from '../components/ui';
+import { Button, Chips, SectionBar } from '../components/ui';
 import { useT } from '../i18n';
 import { getCourseList, useUserDataVersion } from '../learning';
+import { canImportAnki, importAnki } from '../learning/anki';
 import { useAccent } from '../lib/settings';
 import { useAsync } from '../lib/useAsync';
 import { colors, font, radius, spacing } from '@quiz/theme';
@@ -15,6 +16,27 @@ export default function Courses() {
   const accent = useAccent();
   const version = useUserDataVersion();
   const [lang, setLang] = useState<'all' | 'pl' | 'en'>('all');
+  const [importing, setImporting] = useState(false);
+  const addDeck = async () => {
+    setImporting(true);
+    try {
+      const result = await importAnki();
+      if (!result) return;
+      setLang('all');
+      Alert.alert(t('courses.imported'), t('courses.importCount', { title: result.title, n: result.count }), [
+        { text: 'OK' }, { text: t('courses.open'), onPress: () => router.push(`/course/${result.id}`) },
+      ]);
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      if (reason !== 'ANKI_DUPLICATE' && reason !== 'ANKI_OPTIONS') {
+        console.warn('AnkiImport', e instanceof Error ? e.name : 'unknown');
+      }
+      Alert.alert(t('courses.importFailed'), t(reason === 'ANKI_DUPLICATE' ? 'courses.duplicate'
+        : reason === 'ANKI_OPTIONS' ? 'courses.options' : 'courses.invalidDeck'));
+    } finally {
+      setImporting(false);
+    }
+  };
   const { data, error } = useAsync(getCourseList, [version], { keepPrevious: true });
 
   if (error) return <Text style={styles.err}>{error}</Text>;
@@ -32,6 +54,8 @@ export default function Courses() {
             value={lang}
             onChange={setLang}
           />
+          {canImportAnki && <Button label={t(importing ? 'courses.importing' : 'courses.importAnki')}
+            icon="download-outline" variant="outline" disabled={importing} onPress={addDeck} />}
         </View>
       }
       data={visible}

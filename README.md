@@ -36,6 +36,68 @@ więc Run działa bez Metro. Do szybkiej pracy z hot reload usuń tę linię i u
 - `src/export/zip.ts` i `anki.ts` nie zależą od Expo (ZIP STORED z CRC-32, kolekcja Anki w schemacie 11);
   `npm run check:export` rozpakowuje wynik własnym parserem i sprawdza kolekcję w `node:sqlite`.
 
+## Import Anki w QuizApp na Androidzie
+
+**Kursy → Importuj talię Anki (.apkg)**. Wybierz plik, a po zapisie otwórz kurs. Do powtórek zapisz się na kurs.
+Pakiet tworzy jeden kurs i moduł. Język kursu odpowiada językowi interfejsu przy imporcie. Pytania trafiają do
+osobnej bazy `anki.db`, dostępnej razem z treścią wbudowaną przez tymczasowe widoki SQLite.
+Aktualizacja bazy demo nie usuwa talii. Ponowny import tego samego zestawu kart (GUID notatki i numer karty)
+nie zastępuje treści ani postępów. Klienci bez modułu Android `AnkiImport` nie pokazują przycisku.
+
+Obsługiwane są standardowe dwupolowe karty Basic, odwrócone i proste Cloze z jedną luką na numer.
+Przy imporcie tekstowych kart „QuizApp Basic” odpowiedzi wielokrotnego wyboru i wyjaśnienie pozostają osobno.
+Plik Anki nie zawiera pierwotnych błędnych wariantów, więc nie da się odtworzyć ich dokładnie.
+QuizApp wyświetla tekst bez stylów HTML i najwyżej jeden obraz na przodzie. Alternatywne odpowiedzi pochodzą
+z pozostałych kart. Jeśli nie można dobrać innej odpowiedzi, brakuje grafiki, karta jest pusta albo wymaga
+nieobsługiwanego szablonu lub dźwięku, aplikacja odrzuca całą talię. Nie importuje historii powtórek Anki.
+Limity: 10 000 kart, 128 MiB na archiwum i rozpakowaną bazę, 4 MiB na obraz, 12 MiB na obrazy łącznie.
+
+### Testy importu
+
+[Czytnik referencyjny](scripts/anki/reference.py) używa oficjalnej biblioteki Anki do odczytu syntetycznych paczek.
+Test uruchamia właściwy zapis QuizApp, lekcję, ocenę, XP, powtórki, wyzwanie i egzamin z tymczasową bazą.
+Nie zastępuje sprawdzenia czytnika Kotlin na Androidzie.
+
+Uruchomienie po `npm ci` (sprawdzone na Node 26 i Pythonie 3.13, PowerShell):
+
+```powershell
+py -3 -m venv .venv-anki
+$env:ANKI_PYTHON = (Resolve-Path .venv-anki\Scripts\python.exe).Path
+& $env:ANKI_PYTHON -m pip install anki==26.11 zstandard==0.26.0
+npm run check:anki-import
+npm run check:anki-import -- v3
+```
+
+Można wybrać `v1`, `v2` albo `v3`. Bez argumentu test obejmuje wszystkie wersje.
+Do ręcznego sprawdzenia użyj `& $env:ANKI_PYTHON scripts\anki\cases.py dist\anki-cases` (pusty lub nowy katalog).
+Zależności są wyłącznie testowe, poza standardowym `npm run check`.
+
+Test przez interfejs Androida (osobny emulator z zainstalowanym QuizApp, polski interfejs, wyłączone
+natychmiastowe sprawdzanie, `adb` w PATH lub w `ADB`):
+
+```powershell
+& $env:ANKI_PYTHON -B scripts\anki\android.py emulator-5556 dist\anki-e2e
+```
+
+Test dodaje cztery syntetyczne kursy i wyniki dwóch lekcji na emulatorze. Nie czyści danych aplikacji.
+Sprawdza własny eksport QuizApp, trzy generacje APKG, odmowy, ponowny import i restart procesu.
+Zrzuty i stan interfejsu trafiają do wskazanego katalogu.
+
+- **v1**: `collection.anki2`, schemat 11, bez `meta`. Wariant odtworzony z kolekcji legacy, nie eksport historycznej aplikacji.
+- **v2**: `collection.anki21`, schemat 11, także bez `meta`. **v3**: `collection.anki21b`, schemat 18, Zstandard i mapa mediów Protobuf.
+  V2 i v3 eksportuje Anki 26.11. W obu trzeba pominąć zastępczą `collection.anki2`.
+- **Przyjąć:** trzy warianty podstawowe oraz `gaps`, `stale`, `no-meta`, `extra`. Luki w numeracji mediów, nieaktualne pola pomocnicze
+  i dodatkowe metadane nie mogą zmieniać treści. Z 4 notatek mają powstać **6 pytań**: Basic z obrazem, dwa kierunki,
+  dwie luki Cloze i zwykła karta.
+- **Odrzucić w całości:** pozostałe paczki, m.in. brak odpowiedzi, osierocona karta, notatka bez karty,
+  brak potrzebnej grafiki, uszkodzona właściwa kolekcja i nieznany format. Dodatkowo test wymusza błąd SQLite
+  przy szóstym pytaniu w każdej wersji. Po ponownym otwarciu baza ma być identyczna jak przed próbą.
+
+Źródła formatu: [wersje paczek Anki](https://github.com/ankitects/anki/blob/5d146376eb13b7b1f087d6b8c0ce3ce6a3b7c64d/rslib/src/import_export/package/meta.rs),
+[metadane i media](https://github.com/ankitects/anki/blob/5d146376eb13b7b1f087d6b8c0ce3ce6a3b7c64d/proto/anki/import_export.proto).
+[Zasoby testowe AnkiDroid](https://github.com/ankidroid/Anki-Android/tree/main/AnkiDroid/src/test/resources)
+obejmują też samodzielne bazy `.anki2`; nie są one tym samym co pakiety `.apkg`.
+
 ## TODO: ankiety
 
 - Przenieść kreator ankiet z KotnikSurvey do QuizApp, zachowując obsługę bieżących definicji.

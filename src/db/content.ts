@@ -1,5 +1,7 @@
 // Połączenie z bazą treści (content.db, tylko odczyt). Przy niezgodnej wersji baza jest podmieniana kopią z zasobów aplikacji.
 import * as SQLite from 'expo-sqlite';
+import { NativeModules } from 'react-native';
+import { ANKI_DB, attachDecks } from './anki';
 import { CONTENT_VERSION } from '@quiz/contentVersion';
 
 /** Wersja treści, z którą zbudowano aplikację (równa `meta.content_version` zainstalowanej bazy). */
@@ -54,7 +56,17 @@ async function open(): Promise<SQLite.SQLiteDatabase> {
 /** Wspólne połączenie z content.db (otwierane raz; po błędzie kolejne wywołanie ponawia próbę). */
 export function getContentDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
-    dbPromise = open().catch((e) => {
+    dbPromise = open().then(async (db) => {
+      if (NativeModules.AnkiImport) {
+        try {
+          await attachDecks(db, `${SQLite.defaultDatabaseDirectory}/${ANKI_DB}`);
+        } catch (error) {
+          await db.closeAsync();
+          throw error;
+        }
+      }
+      return db;
+    }).catch((e) => {
       dbPromise = null;
       throw e;
     });

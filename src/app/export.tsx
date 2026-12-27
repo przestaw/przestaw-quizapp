@@ -1,5 +1,6 @@
 // Wspólny ekran eksportu: rodzaj danych, zakres, format i folder docelowy; po zapisie lista plików i pominiętych ankiet.
 import { useEffect, useState } from 'react';
+import { useIsFocused } from 'expo-router/react-navigation';
 import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
 import { Button, Chips, Field, Panel, SectionBar } from '../components/ui';
 import { tNow, useT, type Key } from '../i18n';
@@ -48,21 +49,22 @@ export default function Export() {
   const [filter, setFilter] = useState<QuestionFilter>('all');
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const focused = useIsFocused();
 
   useEffect(() => {
-    if (!APP_CONFIG.learning) return;
+    if (!APP_CONFIG.learning || !focused) return;
     let alive = true;
     getCourseList()
       .then((list) => {
         if (!alive) return;
         setCourses(list.map(({ course: c }) => ({ id: c.id, title: c.title })));
-        setCourse((cur) => (cur === ALL && list[0] ? list[0].course.id : cur));
+        setCourse((cur) => (type === 'anki' && cur === ALL && list[0] ? list[0].course.id : cur));
       })
       .catch((e) => Alert.alert(tNow('export.error'), message(e)));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [focused, type]);
 
   const chooseType = (v: DataType) => {
     setType(v);

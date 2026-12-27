@@ -35,6 +35,15 @@ export const pl = {
 
   // kursy
   'courses.header': 'Kursy · {n}',
+  'courses.importAnki': 'Importuj talię Anki (.apkg)',
+  'courses.importing': 'Importowanie talii…',
+  'courses.imported': 'Dodano kurs',
+  'courses.importCount': '{title} · {n} {n|pytanie|pytania|pytań}',
+  'courses.open': 'Otwórz kurs',
+  'courses.importFailed': 'Nie dodano kursu',
+  'courses.duplicate': 'Ta talia jest już na liście kursów.',
+  'courses.options': 'Za mało różnych odpowiedzi, aby utworzyć quiz. Nie zapisano żadnej karty.',
+  'courses.invalidDeck': 'Nie udało się zaimportować całej talii. Sprawdź plik .apkg, szablony kart i dołączone obrazy. Nie zapisano częściowej talii.',
   'courses.allLanguages': 'Wszystkie',
   'courses.counts': '{m} {m|moduł|moduły|modułów} · {q} {q|pytanie|pytania|pytań}',
   'courses.enrolled': 'Wybrany',
