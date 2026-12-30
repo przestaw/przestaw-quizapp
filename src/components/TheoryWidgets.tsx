@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, AppState, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from 'expo-router/react-navigation';
-import Svg, { Circle, G, Line, Path, Polygon, Polyline, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, Line, Path, Polygon, Polyline, Text as SvgText } from 'react-native-svg';
 import { toggleSound, usePlayingSound } from '../audio/sounds';
-import type { VectorPanel, WidgetKind, WidgetParams } from '../db/types';
+import type { SoundRow, VectorPanel, WidgetKind, WidgetParams } from '../db/types';
+import { getPanelImages } from '../learning';
+import { useAsync } from '../lib/useAsync';
 import { useT } from '../i18n';
 import { lampColor, windowSegments } from '../lib/lightRhythm';
 import { useAccent, useSettings } from '../lib/settings';
@@ -134,19 +136,45 @@ function Pattern({ pattern, tokens, color }: { pattern: string; tokens: Record<s
 }
 
 /** Lista dźwięków z odsłuchem: `{title, tokens, rows: [{pattern, soundId, label}], note}`. */
-function SoundList({ p }: { p: Params }) {
+function TimedPattern({ row, time }: { row: SoundRow; time: number | null }) {
+  const { lang } = useSettings();
+  const t = useT();
+  const spans = row.spans ?? [];
+  const index = time == null ? -1 : spans.findIndex(([a, b]) => time >= a && time < b);
+  return (
+    <View style={{ flex: 1, gap: spacing.xs }}>
+      <Text style={styles.sectorName}>{row.label}</Text>
+      <View style={styles.pulses}>
+        {spans.map(([a, b], i) => {
+          const duration = Math.round((b - a) * 100) / 100;
+          const progress = time == null ? 0 : Math.max(0, Math.min(1, (time - a) / (b - a)));
+          return (
+            <View key={i} style={[styles.pulse, { minWidth: Math.min(72, 20 + duration * 10) }, i === index && styles.live]}>
+              <View style={[styles.elapsed, { width: `${progress * 100}%` }]} />
+              <Text style={styles.sectorName}>{lang === 'pl' ? String(duration).replace('.', ',') : duration} s</Text>
+            </View>
+          );
+        })}
+        <Text style={styles.dim}>{time == null ? t('widget.count', { n: spans.length })
+          : index < 0 ? t('widget.gap') : t('widget.position', { i: index + 1, n: spans.length })}</Text>
+      </View>
+    </View>
+  );
+}
+
+function SoundList({ p }: { p: WidgetParams['sound-list'] }) {
   const t = useT();
   const accent = useAccent();
   const playing = usePlayingSound();
   return (
     <View style={styles.chart}>
       {p.title ? <Text style={styles.chartTitle}>{p.title}</Text> : null}
-      {(p.rows ?? []).map((row: { pattern: string; soundId: number | null; label: string }, i: number) => {
-        const on = row.soundId != null && playing === row.soundId;
+      {p.rows.map((row, i) => {
+        const on = row.soundId != null && playing.id === row.soundId;
         return (
           <View key={i} style={[styles.sigRow, i > 0 && styles.sigBorder]}>
             <Pressable
-              onPress={() => row.soundId != null && toggleSound(row.soundId)}
+              onPress={() => row.soundId != null && toggleSound(row.soundId, !!row.spans)}
               disabled={row.soundId == null}
               accessibilityRole="button"
               accessibilityLabel={`${t(on ? 'widget.stop' : 'widget.play')}: ${row.label}`}
@@ -154,8 +182,12 @@ function SoundList({ p }: { p: Params }) {
             >
               <Text style={[styles.playIcon, { color: on ? accent.onFill : accent.accentText }]}>{on ? '■' : '▶'}</Text>
             </Pressable>
-            <Pattern pattern={row.pattern} tokens={p.tokens ?? {}} color={colors.text} />
-            <Text style={styles.sigLabel}>{row.label}</Text>
+            {row.spans ? <TimedPattern row={row} time={on ? playing.seconds : null} /> : (
+              <>
+                <Pattern pattern={row.pattern} tokens={p.tokens ?? {}} color={colors.text} />
+                <Text style={styles.sigLabel}>{row.label}</Text>
+              </>
+            )}
           </View>
         );
       })}
@@ -289,7 +321,11 @@ function SceneLabel({ x, y, size = 30, color = '#2B3A4A', halo, text }: NonNulla
   );
 }
 
-function ScenePanel({ d }: { d: VectorPanel }) {
+function ScenePanel({ d, expanded, onZoom }: { d: VectorPanel; expanded?: boolean; onZoom?: () => void }) {
+  const t = useT();
+  const clip = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const { data, error } = useAsync(() => getPanelImages(d), [d.background, d.sprites]);
+  const bg = d.background?.rect;
   const guides = d.guides;
   const polygons = (list: VectorPanel['polygons']) => list?.map((pg, i) => (
     <Polygon key={i} points={pg.points} fill={pg.color} stroke={pg.stroke} strokeWidth={pg.strokeWidth} />
@@ -298,9 +334,17 @@ function ScenePanel({ d }: { d: VectorPanel }) {
     <View style={{ gap: spacing.xs }}>
       {d.title ? <Text style={styles.sectorName}>{d.title}</Text> : null}
       {d.subtitle ? <Text style={styles.dim}>{d.subtitle}</Text> : null}
-      <View style={[styles.sceneBox, { maxWidth: d.maxWidth, aspectRatio: d.aspectRatio }, !d.circle && styles.scenePaper]}>
+      <Pressable style={[styles.sceneBox, { maxWidth: expanded ? undefined : d.maxWidth, aspectRatio: d.aspectRatio }, !d.circle && styles.scenePaper]}
+        onPress={onZoom} disabled={!onZoom} accessibilityRole={onZoom ? 'button' : 'image'} accessibilityLabel={onZoom ? t('theory.zoom') : d.title}>
+        {error ? <Text style={styles.sceneError} accessibilityRole="alert">{t('common.missingImage')}</Text> :
+          !data && (bg || d.sprites) ? <ActivityIndicator color={colors.textDim} /> : (
         <Svg viewBox={d.viewBox} width="100%" height="100%">
           {d.circle && <Circle r={d.circle.r} fill={d.circle.color} />}
+          {d.circle && bg && <Defs><ClipPath id={clip}><Circle r={d.circle.r} /></ClipPath></Defs>}
+          {bg && data?.background && (
+            <SvgImage href={data.background} x={bg[0]} y={bg[1]} width={bg[2]} height={bg[3]}
+              preserveAspectRatio="xMidYMid slice" clipPath={d.circle ? `url(#${clip})` : undefined} />
+          )}
           {polygons(d.areas)}
           {guides && (
             <G stroke="#9AABBC" strokeWidth={2}>
@@ -319,6 +363,12 @@ function ScenePanel({ d }: { d: VectorPanel }) {
               strokeWidth={width} strokeDasharray={dashed ? [width * 2.5, width * 2] : undefined} strokeLinejoin="round" fill="none" />
           ))}
           {polygons(d.polygons)}
+          {data && d.sprites?.map(({ rect: [x, y, w, h], angle, opacity, outline }, i) => (
+            <G key={i} transform={`rotate(${angle} ${x + w / 2} ${y + h / 2})`}>
+              <SvgImage href={data.sprites[i]} x={x} y={y} width={w} height={h} opacity={opacity} />
+              <Path d={outline} fill="none" stroke="#000" strokeWidth={1} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            </G>
+          ))}
           {d.arcs?.map((a, i) => {
             const w = a.width ?? 11;
             const at = (angle: number): XY => {
@@ -356,13 +406,16 @@ function ScenePanel({ d }: { d: VectorPanel }) {
           ) : null)}
           {d.labels?.map((l, i) => <SceneLabel key={i} {...l} halo={l.halo ?? d.circle?.color} />)}
         </Svg>
-      </View>
+        )}
+      </Pressable>
       {d.caption ? <Text style={styles.note}>{d.caption}</Text> : null}
     </View>
   );
 }
 
 function VectorScene({ p }: { p: WidgetParams['vector-scene'] }) {
+  const t = useT();
+  const [zoom, setZoom] = useState<VectorPanel | null>(null);
   const narrow = useWindowDimensions().width < 600;
   const panels = 'panels' in p ? p.panels : [{ ...p, title: undefined }];
   const cols = narrow ? 1 : Math.min(p.columns ?? 2, panels.length);
@@ -386,12 +439,22 @@ function VectorScene({ p }: { p: WidgetParams['vector-scene'] }) {
       <View style={styles.scenePanels}>
         {panels.map((panel, i) => (
           <View key={i} style={{ width: cols === 1 ? '100%' : `${98 / cols}%` }}>
-            <ScenePanel d={panel} />
+            <ScenePanel d={panel} onZoom={() => setZoom(panel)} />
           </View>
         ))}
       </View>
       {p.legendPosition !== 'top' && legend}
       {p.note ? <Text style={styles.note}>{p.note}</Text> : null}
+      {zoom && (
+        <Modal visible onRequestClose={() => setZoom(null)}>
+          <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.zoom}>
+            <Pressable accessibilityRole="button" style={{ alignSelf: 'flex-end', padding: spacing.md }} onPress={() => setZoom(null)}>
+              <Text style={styles.chartTitle}>{t('theory.close')} ×</Text>
+            </Pressable>
+            <ScenePanel d={zoom} expanded />
+          </ScrollView>
+        </Modal>
+      )}
     </View>
   );
 }
@@ -435,6 +498,10 @@ const styles = StyleSheet.create({
   pattern: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5, width: 132 },
   tokenLabel: { color: colors.text, fontSize: 10, fontWeight: '600', backgroundColor: colors.panelAlt, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 9 },
   sigLabel: { flex: 1, color: colors.text, fontSize: font.xs, lineHeight: 17 },
+  pulses: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, alignItems: 'center' },
+  pulse: { padding: 3, borderRadius: radius.badge, backgroundColor: '#294051', overflow: 'hidden', alignItems: 'center', borderWidth: 1, borderColor: '#43637a' },
+  live: { borderColor: '#fee191', backgroundColor: '#6a4917' },
+  elapsed: { position: 'absolute', top: 0, bottom: 0, left: 0, backgroundColor: '#19614e' },
   flowBox: { flexDirection: 'row', gap: spacing.sm, backgroundColor: colors.panelAlt, borderRadius: radius.control, borderLeftWidth: 3, padding: spacing.md },
   flowText: { color: colors.textDim, fontSize: font.sm, lineHeight: 20 },
   lamp: { width: 22, height: 22, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.borderStrong },
@@ -444,4 +511,6 @@ const styles = StyleSheet.create({
   scenePanels: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md },
   sceneBox: { alignSelf: 'center', width: '100%' },
   scenePaper: { backgroundColor: '#F1F6FC', borderRadius: radius.control, overflow: 'hidden' },
+  sceneError: { color: colors.errorBorder, backgroundColor: colors.bg, padding: spacing.md },
+  zoom: { flexGrow: 1, justifyContent: 'center', padding: spacing.sm },
 });

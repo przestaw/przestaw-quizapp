@@ -10,14 +10,16 @@ import { CONTENT_VERSION } from '@quiz/contentVersion';
 let player: AudioPlayer | null = null;
 let playing: number | null = null;
 let modeReady: Promise<void> | null = null;
-const listeners = new Set<(id: number | null) => void>();
+type Playback = { id: number | null; seconds: number };
+const listeners = new Set<(state: Playback) => void>();
 let subscription: { remove(): void } | null = null;
+let request = 0;
 
 const EXT: Record<string, string> = { 'audio/wav': 'wav', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' };
 
-function emit(id: number | null) {
+function emit(id: number | null, seconds = 0) {
   playing = id;
-  listeners.forEach((l) => l(id));
+  listeners.forEach((l) => l({ id, seconds }));
 }
 
 /** Ścieżka pliku dźwięku w cache (zapis przy pierwszym użyciu); null = brak dźwięku w bazie. */
@@ -31,6 +33,7 @@ async function soundUri(id: number): Promise<string | null> {
 
 /** Zatrzymuje bieżący dźwięk (np. przy zmianie karty). */
 export function stopSound() {
+  request++;
   subscription?.remove();
   subscription = null;
   if (player) {
@@ -46,28 +49,30 @@ export function stopSound() {
 }
 
 /** Odtwarza dźwięk o id z bazy; ponowne dotknięcie tego samego zatrzymuje. Jednocześnie gra tylko jeden. */
-export async function toggleSound(id: number) {
+export async function toggleSound(id: number, timed = false) {
   const same = playing === id;
   stopSound();
   if (same) return;
+  const pending = request;
   modeReady ??= setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false }).catch(() => {
     modeReady = null;
   });
   emit(id);
   const [uri] = await Promise.all([soundUri(id).catch(() => null), modeReady]);
-  if (playing !== id) return; // w międzyczasie zatrzymano albo wybrano inny dźwięk
+  if (pending !== request) return;
   if (!uri) return stopSound();
-  const p = createAudioPlayer({ uri });
+  const p = createAudioPlayer({ uri }, timed ? { updateInterval: 80 } : undefined);
   player = p;
   subscription = p.addListener('playbackStatusUpdate', (status) => {
-    if (status.didJustFinish && player === p) stopSound();
+    if (player !== p) return;
+    if (status.didJustFinish) stopSound();
+    else if (timed) emit(id, status.currentTime);
   });
   p.play();
 }
 
-/** Id aktualnie granego dźwięku (reaktywnie) albo null. */
-export function usePlayingSound(): number | null {
-  const [s, setS] = useState<number | null>(playing);
+export function usePlayingSound(): Playback {
+  const [s, setS] = useState<Playback>({ id: playing, seconds: 0 });
   useEffect(() => {
     listeners.add(setS);
     return () => {

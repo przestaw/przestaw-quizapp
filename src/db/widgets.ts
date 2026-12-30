@@ -4,10 +4,17 @@ type Header = { title?: string; note?: string };
 type XY = [number, number];
 type Box = [number, number, number, number];
 type Polygon = { points: string; color: string; stroke?: string; strokeWidth?: number };
+type Bitmap = { imageId: number; rect: Box };
+export type SoundRow = {
+  label: string; pattern: string; soundId: number | null;
+  spans?: XY[];
+};
 export type VectorPanel = {
   viewBox: string; aspectRatio: number; maxWidth?: number;
   title?: string; subtitle?: string; caption?: string;
   circle?: { r: number; color: string };
+  background?: Bitmap;
+  sprites?: (Bitmap & { angle: number; opacity: number; outline: string })[];
   guides?: { radius: number; lines?: number[]; rays?: number[] };
   areas?: Polygon[];
   polygons?: Polygon[];
@@ -49,7 +56,9 @@ export type RhythmRow = {
 export type WidgetParams = {
   'bar-chart': Record<string, unknown>;
   'sector-diagram': Record<string, unknown>;
-  'sound-list': Record<string, unknown>;
+  'sound-list': Header & {
+    rows: SoundRow[]; tokens?: Record<string, { bar?: number; dot?: number; label?: string }>;
+  };
   'flow-steps': Header & { steps: { label: string; text?: string }[] };
   'light-rhythm': Header & { rows: RhythmRow[]; span_s: number; autoplay?: boolean; speeds?: number[] };
   'vector-scene': VectorParams;
@@ -73,6 +82,9 @@ function validPanel(p: VectorPanel) {
   if (!text(p.viewBox) || !positive(p.aspectRatio)) return false;
   const bounds = p.viewBox.trim().split(/[\s,]+/).map(Number);
   return box(bounds)
+    && (!p.background || (image(p.background.imageId) && box(p.background.rect)))
+    && (p.sprites ?? []).every(s => image(s.imageId) && box(s.rect) && Number.isFinite(s.angle)
+      && Number.isFinite(s.opacity) && s.opacity >= 0 && s.opacity <= 1 && text(s.outline))
     && [p.title, p.subtitle, p.caption].every(value => value == null || typeof value === 'string')
     && (p.polylines ?? []).every(l => l.points.length > 1 && l.points.every(q => numbers(q, 2)))
     && (p.vectors ?? []).every(v => numbers(v.from, 2) && numbers(v.to, 2)
@@ -107,7 +119,10 @@ function validWidget(b: WidgetBlock): boolean {
   switch (widget) {
     case 'bar-chart': return Array.isArray(p.series) && Array.isArray(p.groups);
     case 'sector-diagram': return text(p.viewBox) && Number.isFinite(p.aspectRatio);
-    case 'sound-list': return Array.isArray(p.rows);
+    case 'sound-list':
+      return Array.isArray(p.rows) && p.rows.every(row => text(row.label) && text(row.pattern)
+        && (row.spans == null || (Array.isArray(row.spans) && row.spans.length === [...row.pattern].length
+          && row.spans.every((span, i, all) => numbers(span, 2) && span[0] >= (i ? all[i - 1][1] : 0) && span[1] > span[0]))));
     case 'flow-steps': return p.steps.length > 0 && p.steps.every(s => text(s.label) && (s.text == null || typeof s.text === 'string'));
     case 'vector-scene':
       return (p.legend ?? []).every(l => text(l.label) && text(l.color) && (l.detail == null || typeof l.detail === 'string'))

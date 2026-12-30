@@ -1,7 +1,7 @@
 // Grafiki z content.db (tabela `images`), z pamięcią podręczną LRU i hookiem dla widoków.
 import { useEffect, useState } from 'react';
 import { getContentDb } from './content';
-import type { LayerParams, Mode } from './types';
+import type { LayerParams, Mode, VectorPanel } from './types';
 
 export type DbImageData = { width: number | null; height: number | null } & ({ uri: string } | { xml: string });
 
@@ -50,13 +50,22 @@ export function getImage(id: number): Promise<DbImageData | null> {
   return p;
 }
 
+async function raster(id: number) {
+  const image = await getImage(id);
+  if (!image || !('uri' in image)) throw new Error(`Invalid scene bitmap: ${id}`);
+  return image.uri;
+}
+
+export async function getPanelImages(p: VectorPanel) {
+  const [background, sprites] = await Promise.all([
+    p.background && raster(p.background.imageId),
+    Promise.all((p.sprites ?? []).map(s => raster(s.imageId))),
+  ]);
+  return { background, sprites };
+}
+
 /** Wszystkie warstwy trybu muszą być gotowe, zanim pokażemy scenę. */
 export async function getSceneImages(p: LayerParams, mode: Mode) {
-  async function raster(id: number) {
-    const image = await getImage(id);
-    if (!image || !('uri' in image)) throw new Error(`Invalid scene bitmap: ${id}`);
-    return image.uri;
-  }
   const [background, items, own, overlay] = await Promise.all([
     raster(p.background[mode].image),
     Promise.all(p.items.map(item => raster(item.image[mode]))),

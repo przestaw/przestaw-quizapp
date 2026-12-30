@@ -1,6 +1,6 @@
 // Typy modelu treści (content.db). Kod zna tylko KSZTAŁT danych — znaczenie treści (temat, nazwy, parametry) jest w bazie.
 import type { WidgetBlock } from './widgets';
-export type { LayerParams, Mode, RhythmRow, SceneShape, VectorPanel, WidgetKind, WidgetParams } from './widgets';
+export type { LayerParams, Mode, RhythmRow, SceneShape, SoundRow, VectorPanel, WidgetKind, WidgetParams } from './widgets';
 
 export type Option = {
   id: string;

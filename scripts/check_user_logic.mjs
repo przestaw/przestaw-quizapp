@@ -86,6 +86,28 @@ try {
     assert.equal(read().widget, 'unavailable');
   });
 
+  test('panel z tłem i obrysem wymaga poprawnych wymiarów oraz odwołania do obrazu', () => {
+    const sprite = { imageId: 2, rect: [1, 2, 3, 4], angle: -30, opacity: 0.6, outline: 'M1 2L4 2L3 6Z' };
+    const panel = { viewBox: '0 0 8 8', aspectRatio: 1, background: { imageId: 1, rect: [0, 0, 8, 8] }, sprites: [sprite] };
+    const read = () => readTheoryBody(JSON.stringify([{ widget: 'vector-scene', params: { panels: [panel] } }]), 'e')[0];
+    assert.equal(read().widget, 'vector-scene');
+    sprite.rect[3] = 0;
+    assert.equal(read().widget, 'unavailable');
+    sprite.rect[3] = 4;
+    delete panel.background.imageId;
+    assert.equal(read().widget, 'unavailable');
+  });
+
+  test('odtwarzanie: odrzucamy nakładające się czasy i brak odcinka dla symbolu', () => {
+    const row = { pattern: 'ab', label: 'Sample', soundId: 1, spans: [[0, 1], [2, 4]] };
+    const read = () => readTheoryBody(JSON.stringify([{ widget: 'sound-list', params: { rows: [row] } }]), 'f')[0];
+    assert.equal(read().widget, 'sound-list');
+    row.spans[1][0] = 0.75;
+    assert.equal(read().widget, 'unavailable');
+    row.spans.pop();
+    assert.equal(read().widget, 'unavailable');
+  });
+
   test('akcenty: kontrast tekstu i obramowań dla wszystkich zapisanych identyfikatorów', () => {
     const { ACCENTS } = require(join(out, 'theme', 'accents.js'));
     assert.deepEqual(ACCENTS.map(a => a.id), ['steel', 'violet', 'green', 'teal', 'amber', 'red', 'graphite']);
