@@ -14,7 +14,7 @@ export type VectorPanel = {
   title?: string; subtitle?: string; caption?: string;
   circle?: { r: number; color: string };
   background?: Bitmap;
-  sprites?: (Bitmap & { angle: number; opacity: number; outline: string })[];
+  sprites?: (Bitmap & { angle: number; opacity: number; outline?: string })[];
   guides?: { radius: number; lines?: number[]; rays?: number[] };
   areas?: Polygon[];
   polygons?: Polygon[];
@@ -84,7 +84,7 @@ function validPanel(p: VectorPanel) {
   return box(bounds)
     && (!p.background || (image(p.background.imageId) && box(p.background.rect)))
     && (p.sprites ?? []).every(s => image(s.imageId) && box(s.rect) && Number.isFinite(s.angle)
-      && Number.isFinite(s.opacity) && s.opacity >= 0 && s.opacity <= 1 && text(s.outline))
+      && Number.isFinite(s.opacity) && s.opacity >= 0 && s.opacity <= 1 && (s.outline == null || text(s.outline)))
     && [p.title, p.subtitle, p.caption].every(value => value == null || typeof value === 'string')
     && (p.polylines ?? []).every(l => l.points.length > 1 && l.points.every(q => numbers(q, 2)))
     && (p.vectors ?? []).every(v => numbers(v.from, 2) && numbers(v.to, 2)
@@ -143,11 +143,27 @@ function validWidget(b: WidgetBlock): boolean {
 
 /** Uszkodzony blok nie może uniemożliwić otwarcia pozostałych kart. */
 export function readTheoryBody(json: string | null, id: string): CardBlock[] {
-  function read(blocks: CardBlock[]): CardBlock[] {
+  function read(blocks: CardBlock[], nested = false): CardBlock[] {
     if (!Array.isArray(blocks)) throw new TypeError('Expected an array of blocks');
+    const sizes = new Map<string, number>();
+    for (const b of blocks) {
+      if (nested && (b?.choice || b?.when)) throw new TypeError('Nested choice');
+      if (b?.choice == null) continue;
+      const { name, options, scrollToTop } = b.choice;
+      if (!text(name) || sizes.has(name) || !Array.isArray(options) || options.length < 2 || b.when
+        || (scrollToTop != null && typeof scrollToTop !== 'boolean')
+        || !options.every(o => text(o.label) && (o.title == null || text(o.title)) && (o.ruleRef == null || text(o.ruleRef)))) {
+        throw new TypeError('Invalid choice');
+      }
+      sizes.set(name, options.length);
+    }
     return blocks.map(b => {
       if (!b || typeof b !== 'object' || Array.isArray(b)) throw new TypeError('Invalid block');
-      if (b.panel) b.panel.blocks = read(b.panel.blocks);
+      if (b.when != null && (typeof b.when !== 'object' || Array.isArray(b.when)
+        || !Object.entries(b.when).every(([name, index]) => Number.isInteger(index) && index >= 0 && index < (sizes.get(name) ?? 0)))) {
+        throw new TypeError('Invalid choice condition');
+      }
+      if (b.panel) b.panel.blocks = read(b.panel.blocks, true);
       try {
         if (validWidget(b)) return b;
       } catch (error) {
@@ -164,6 +180,21 @@ export function readTheoryBody(json: string | null, id: string): CardBlock[] {
     console.warn(`Theory ${id}: invalid body`, error);
     return [{ widget: 'unavailable' }];
   }
+}
+
+export function selectBlocks(body: CardBlock[], choices: ReadonlyMap<string, number>) {
+  const selected = new Map<string, number>();
+  let title: string | undefined, ruleRef: string | undefined;
+  for (const { choice } of body) {
+    if (!choice) continue;
+    const index = choices.get(choice.name) ?? 0;
+    const option = choice.options[index] ?? choice.options[0];
+    selected.set(choice.name, choice.options[index] ? index : 0);
+    title = option.title ?? title;
+    ruleRef = option.ruleRef ?? ruleRef;
+  }
+  const blocks = body.filter(b => !b.when || Object.entries(b.when).every(([k, v]) => selected.get(k) === v));
+  return { blocks, selected, title, ruleRef };
 }
 
 export function replacesMainImage(b: CardBlock): boolean {

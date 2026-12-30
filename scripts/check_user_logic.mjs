@@ -31,7 +31,7 @@ try {
   const glossary = require(join(out, 'learning', 'glossary.js'));
   const exam = require(join(out, 'learning', 'exam.js'));
   const { shuffleOptions, canRevealAnswer, revealedOptionIds } = require(join(out, 'learning', 'options.js'));
-  const { readTheoryBody, replacesMainImage } = require(join(out, 'db', 'widgets.js'));
+  const { readTheoryBody, replacesMainImage, selectBlocks } = require(join(out, 'db', 'widgets.js'));
   const { lampColor, windowSegments } = require(join(out, 'lib', 'lightRhythm.js'));
 
   let passed = 0;
@@ -51,6 +51,23 @@ try {
     assert.deepEqual(windowSegments(row, 3.5), [
       { start: 0, len: 1, color: 'blue' }, { start: 1.5, len: 1, color: 'yellow' }, { start: 3, len: 0.5, color: 'blue' },
     ]);
+  });
+
+  test('dwa wybory na karcie zmieniają obraz i nagłówek niezależnie, a wspólny wybór przechodzi na kolejną kartę', () => {
+    const control = { choice: { name: 'set', options: [{ label: 'A' }, { label: 'B', title: 'Second' }] } };
+    const blocks = readTheoryBody(JSON.stringify([
+      { imageId: 1, when: { set: 0 } }, { imageId: 2, when: { set: 1, side: 0 } }, { imageId: 3, when: { set: 1, side: 1 } },
+      { choice: { name: 'side', options: [{ label: 'X' }, { label: 'Y' }] } }, control,
+    ]), 'options');
+    const choices = new Map();
+    const visible = () => selectBlocks(blocks, choices).blocks.filter(replacesMainImage).map(b => b.imageId);
+    assert.deepEqual(visible(), [1]);
+    choices.set('set', 1);
+    assert.deepEqual(visible(), [2]);
+    choices.set('side', 1);
+    assert.deepEqual(visible(), [3]);
+    assert.equal(selectBlocks([control], choices).title, 'Second');
+    assert.equal(readTheoryBody(JSON.stringify([control, { when: { set: 2 } }]), 'invalid')[0].widget, 'unavailable');
   });
 
   test('kroki i panele wektorowe nie gubią tekstu ani kolejności bloków', () => {
@@ -90,6 +107,8 @@ try {
     const sprite = { imageId: 2, rect: [1, 2, 3, 4], angle: -30, opacity: 0.6, outline: 'M1 2L4 2L3 6Z' };
     const panel = { viewBox: '0 0 8 8', aspectRatio: 1, background: { imageId: 1, rect: [0, 0, 8, 8] }, sprites: [sprite] };
     const read = () => readTheoryBody(JSON.stringify([{ widget: 'vector-scene', params: { panels: [panel] } }]), 'e')[0];
+    assert.equal(read().widget, 'vector-scene');
+    delete sprite.outline;
     assert.equal(read().widget, 'vector-scene');
     sprite.rect[3] = 0;
     assert.equal(read().widget, 'unavailable');

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, AppState, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from 'expo-router/react-navigation';
 import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, Line, Path, Polygon, Polyline, Text as SvgText } from 'react-native-svg';
@@ -228,9 +228,19 @@ function LightRhythm({ p }: { p: WidgetParams['light-rhythm'] }) {
   const [active, setActive] = useState(AppState.currentState === 'active');
   const [speed, setSpeed] = useState(speeds[0]);
   const [time, setTime] = useState(0);
+  const trackWidth = useRef(0);
+  const manual = useRef(false);
   const span = p.span_s;
   const strips = useMemo(() => p.rows.map(row => windowSegments(row, span)), [p.rows, span]);
   const decimal = (s: string) => lang === 'pl' ? s.replace('.', ',') : s;
+  const seek = (seconds: number) => {
+    manual.current = true;
+    setPlaying(false);
+    setTime(Math.max(0, Math.min(span - 0.01, seconds)));
+  };
+  const seekAt = (x: number) => {
+    if (trackWidth.current > 0) seek(span * x / trackWidth.current);
+  };
 
   useEffect(() => {
     let auto = p.autoplay !== false;
@@ -241,7 +251,7 @@ function LightRhythm({ p }: { p: WidgetParams['light-rhythm'] }) {
       }
     });
     if (auto) AccessibilityInfo.isReduceMotionEnabled().then(reduce => {
-      if (auto && !reduce) setPlaying(true);
+      if (auto && !reduce && !manual.current) setPlaying(true);
     }).catch(error => console.warn('LightRhythm: reduce motion', error));
     const app = AppState.addEventListener('change', state => setActive(state === 'active'));
     return () => {
@@ -266,6 +276,7 @@ function LightRhythm({ p }: { p: WidgetParams['light-rhythm'] }) {
   return (
     <View style={styles.chart}>
       {p.title ? <Text style={styles.chartTitle}>{p.title}</Text> : null}
+      <Text style={styles.note}>{t('widget.rhythmHint')}</Text>
       {p.rows.map((row, i) => (
         <View key={i} style={[styles.sigRow, i > 0 && styles.sigBorder]}>
           <View style={[styles.lamp, { backgroundColor: lampColor(row, time) ?? '#2C3443' }]} />
@@ -275,18 +286,20 @@ function LightRhythm({ p }: { p: WidgetParams['light-rhythm'] }) {
               {row.name ? <Text style={styles.dim}>{row.name}</Text> : null}
               <Text style={styles.dim}>{row.bracket ?? decimal(`${row.period_s} s`)}</Text>
             </View>
+            <View style={{ height: 6 }}>
+              <View style={[styles.flash, { left: `${100 * time / span}%`, width: 2, backgroundColor: accent.accentText }]} />
+            </View>
             <View style={styles.strip}>
               {strips[i].map((s, k) => (
                 <View key={k} style={[styles.flash, { left: `${100 * s.start / span}%`, width: `${100 * s.len / span}%`, backgroundColor: s.color }]} />
               ))}
-              <View style={[styles.flash, { left: `${100 * time / span}%`, width: 2, backgroundColor: accent.accentText }]} />
             </View>
           </View>
         </View>
       ))}
       <View style={[styles.legend, { alignItems: 'center' }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t(playing ? 'widget.pause' : 'widget.resume')}
-          onPress={() => setPlaying(x => !x)} style={[styles.play, { borderColor: accent.accentText }]}>
+          onPress={() => { manual.current = true; setPlaying(x => !x); }} style={[styles.play, { borderColor: accent.accentText }]}>
           <Text style={[styles.playIcon, { color: accent.accentText }]}>{playing ? '❚❚' : '▶'}</Text>
         </Pressable>
         {speeds.map(s => (
@@ -296,7 +309,21 @@ function LightRhythm({ p }: { p: WidgetParams['light-rhythm'] }) {
             <Text style={[styles.sectorName, { color: speed === s ? accent.onFill : accent.accentText }]}>{decimal(String(s))}×</Text>
           </Pressable>
         ))}
-        <Text style={[styles.dim, styles.clock]}>{t('widget.time', { s: decimal(time.toFixed(1)) })}</Text>
+        <Text style={[styles.dim, styles.clock]}>{t('widget.time', { s: `${decimal(time.toFixed(1))} / ${decimal(String(span))}` })}</Text>
+      </View>
+      <View accessible accessibilityRole="adjustable" accessibilityLabel={t('widget.seek')}
+        accessibilityValue={{ min: 0, now: time, max: span, text: `${decimal(time.toFixed(2))} s` }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={({ nativeEvent }) => seek(time + (nativeEvent.actionName === 'increment' ? 0.1 : -0.1))}
+        onLayout={({ nativeEvent }) => { trackWidth.current = nativeEvent.layout.width; }}
+        onStartShouldSetResponder={() => true}
+        onResponderGrant={({ nativeEvent }) => seekAt(nativeEvent.locationX)}
+        onResponderMove={({ nativeEvent }) => seekAt(nativeEvent.locationX)}
+        style={{ height: 44, justifyContent: 'center' }}>
+        <View pointerEvents="none" style={{ height: 4, backgroundColor: colors.borderStrong }}>
+          <View style={{ position: 'absolute', left: `${100 * time / span}%`, top: -7, marginLeft: -9,
+            width: 18, height: 18, borderRadius: 9, backgroundColor: accent.accentText }} />
+        </View>
       </View>
       {p.note ? <Text style={styles.note}>{p.note}</Text> : null}
     </View>
@@ -366,7 +393,7 @@ function ScenePanel({ d, expanded, onZoom }: { d: VectorPanel; expanded?: boolea
           {data && d.sprites?.map(({ rect: [x, y, w, h], angle, opacity, outline }, i) => (
             <G key={i} transform={`rotate(${angle} ${x + w / 2} ${y + h / 2})`}>
               <SvgImage href={data.sprites[i]} x={x} y={y} width={w} height={h} opacity={opacity} />
-              <Path d={outline} fill="none" stroke="#000" strokeWidth={1} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              {outline && <Path d={outline} fill="none" stroke="#000" strokeWidth={1} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
             </G>
           ))}
           {d.arcs?.map((a, i) => {

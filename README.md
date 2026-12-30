@@ -23,15 +23,22 @@ więc Run działa bez Metro. Do szybkiej pracy z hot reload usuń tę linię i u
 
 `theory_figures.body` zawiera listę bloków JSON. Blok z polami `widget` i `params` działa w czytniku
 oraz w widoku otwieranym z pytania. [Typy i walidacja](src/db/widgets.ts) nie wymagają zmiany schematu bazy.
+
+Na głównym poziomie karty `choice: {name, options: [{label, title?, ruleRef?}], scrollToTop?}`
+tworzy przełącznik. `when: {"tryb": 1}` pokazuje blok po wyborze drugiej opcji przełącznika `tryb`.
+Domyślna jest pierwsza opcja (indeks 0). Wszystkie warunki muszą być spełnione. Wspólna nazwa
+zachowuje wybór między kartami w tym samym czytniku. Kolejność opcji musi być na nich taka sama.
+
 Poza `bar-chart`, `sector-diagram` i `sound-list` czytnik obsługuje:
 
 - `flow-steps` — kolejne kroki z etykietą i opcjonalnym objaśnieniem.
 - `light-rhythm` — wspólną oś czasu `span_s`, okresy `period_s` i odcinki `on` w sekundach.
   Każdy odcinek ma początek, czas trwania i opcjonalny kolor. Pauza i zmiana tempa nie zerują czasu.
+  Przesunięcie suwaka zatrzymuje tylko dany widżet w wybranej chwili.
   Przy ograniczeniu ruchu animację uruchamia się ręcznie. Ilustracja główna pozostaje widoczna.
 - `vector-scene` — pojedynczą planszę SVG lub zestaw `panels` z legendą. Na wąskim ekranie panele są jeden pod drugim.
   Panel może zawierać tło `background` oraz `sprites` z polami `imageId` i `rect` (x, y, szerokość, wysokość).
-  Obrót `angle` jest liczony w stopniach względem środka obiektu. `outline` to ścieżka obrysu przed obrotem,
+  Obrót `angle` jest liczony w stopniach względem środka obiektu. `outline` to opcjonalna ścieżka obrysu przed obrotem,
   a `opacity` określa krycie obrazu. Dotknięcie panelu otwiera powiększenie.
 - `layer-scene` — dwa widoki (`day`, `night`) z osobnymi rastrami, figurami i punktami świetlnymi.
   `start` wybiera pierwszy widok lub losuje go (`random`). Identyfikatory obrazów muszą wskazywać

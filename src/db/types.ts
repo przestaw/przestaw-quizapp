@@ -64,6 +64,12 @@ export type CardStep = { text: string; imageId: number | null };
  * placeholder, heading, text, imageId, steps, bullets, gallery, widget, panel.
  */
 export type CardBlock = WidgetBlock & {
+  choice?: {
+    name: string;
+    options: { label: string; title?: string; ruleRef?: string }[];
+    scrollToTop?: boolean;
+  };
+  when?: Record<string, number>;
   heading?: string | null;
   text?: string | null;
   /** Tekst przygaszony (np. „w przygotowaniu”). */

@@ -282,6 +282,8 @@ export const pl = {
   'widget.resume': 'Wznów',
   'widget.speed': 'Tempo',
   'widget.time': 'Czas: {s} s',
+  'widget.seek': 'Pozycja na osi czasu',
+  'widget.rhythmHint': 'Każdy wiersz pokazuje osobny przykład. Jasne odcinki oznaczają światło, ciemne — przerwę.',
   'widget.day': 'Dzień',
   'widget.night': 'Noc',
   'widget.unavailable': 'Nie można wyświetlić tego widżetu.',

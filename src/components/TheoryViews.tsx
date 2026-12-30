@@ -1,13 +1,13 @@
 // Widok karty Teorii (jeden układ dla wszystkich kart; różnice wynikają z danych: bloki body i opcje rozdziału)
 // + stopka pagera. Używane przez ekrany card/[id] i related/[questionId].
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { stopSound } from '../audio/sounds';
 import type { CardBlock, CardStep, ChapterOptions, TheoryFigure } from '../db/types';
 import { useT } from '../i18n';
 import { useAccent } from '../lib/settings';
-import { replacesMainImage } from '../lib/theory';
+import { replacesMainImage, selectBlocks } from '../lib/theory';
 import { colors, font, radius, spacing } from '@quiz/theme';
 import { DbImage } from './DbImage';
 import { TheoryWidget } from './TheoryWidgets';
@@ -57,18 +57,39 @@ export function CardView({ figure: f, section, options = {} }: { figure: TheoryF
   const accent = useAccent();
   const insets = useSafeAreaInsets();
   const [zoom, setZoom] = useState<number | null>(null);
+  const scroll = useRef<ScrollView>(null);
+  const [choices, setChoices] = useState(new Map<string, number>());
+  const { blocks, selected, title = f.title, ruleRef = f.ruleRef } = selectBlocks(f.body, choices);
 
   useEffect(() => () => stopSound(), [f.id]);
 
-  const showHero = f.imageId != null && !f.body.some(replacesMainImage);
+  const showHero = f.imageId != null && !blocks.some(replacesMainImage);
   const textStyle = [styles.text, options.justify !== false && styles.justify];
 
   const image = (imageId: number, caption: string | null | undefined, maxHeight?: number) => (
     <View style={{ gap: 4 }}>
       <Pressable onPress={() => setZoom(imageId)} accessibilityLabel={t('theory.zoom')}>
-        <DbImage imageId={imageId} alt={caption ?? f.title} maxHeight={maxHeight} style={{ backgroundColor: 'transparent', alignSelf: 'center' }} />
+        <DbImage imageId={imageId} alt={caption ?? title} maxHeight={maxHeight} style={{ backgroundColor: 'transparent', alignSelf: 'center' }} />
       </Pressable>
       {caption ? <Text style={[styles.meta, { textAlign: 'center' }]}>{caption}</Text> : null}
+    </View>
+  );
+  const switcher = ({ name, options, scrollToTop }: NonNullable<CardBlock['choice']>) => (
+    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      {options.map(({ label }, i) => {
+        const active = selected.get(name) === i;
+        return (
+          <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: active }}
+            style={[styles.choice, { borderColor: accent.accentText }, active && { backgroundColor: accent.fill }]}
+            onPress={() => {
+              if (active) return;
+              setChoices(prev => new Map(prev).set(name, i));
+              if (scrollToTop) scroll.current?.scrollTo({ y: 0, animated: false });
+            }}>
+            <Text style={{ textAlign: 'center', color: active ? accent.onFill : accent.accentText }}>{label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
   const block = (b: CardBlock, key: number, nested = false) => (
@@ -80,6 +101,7 @@ export function CardView({ figure: f, section, options = {} }: { figure: TheoryF
       ) : null}
       {b.heading ? <Text style={[styles.label, { color: accent.accentText }]}>{b.heading.toUpperCase()}</Text> : null}
       {b.text ? <Text style={b.muted ? styles.meta : textStyle}>{b.text}</Text> : null}
+      {b.choice && switcher(b.choice)}
       {b.imageId != null ? image(b.imageId, b.caption, b.maxHeight) : null}
       {b.steps?.length ? <Steps steps={b.steps} color={accent.accentText} maxHeight={b.maxHeight} gap={nested ? spacing.sm : spacing.md} /> : null}
       {b.bullets?.length ? (
@@ -110,7 +132,7 @@ export function CardView({ figure: f, section, options = {} }: { figure: TheoryF
   );
   // Kolejne obrazy oznaczone `grid` układamy po dwa w rzędzie (jak przykłady sygnałów w podglądzie HTML).
   const rows: (CardBlock | CardBlock[])[] = [];
-  for (const b of f.body) {
+  for (const b of blocks) {
     const last = rows[rows.length - 1];
     if (b.grid && b.imageId != null) {
       if (Array.isArray(last) && last.length < 2) last.push(b);
@@ -119,7 +141,7 @@ export function CardView({ figure: f, section, options = {} }: { figure: TheoryF
   }
   const content = rows.map((r, i) =>
     Array.isArray(r) ? (
-      <View key={i} style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
+      <View key={`grid-${i}`} style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
         {r.map((b, j) => (
           <View key={j} style={{ flex: 1 }}>
             {image(b.imageId as number, b.caption, 360)}
@@ -128,22 +150,22 @@ export function CardView({ figure: f, section, options = {} }: { figure: TheoryF
         {r.length === 1 && <View style={{ flex: 1 }} />}
       </View>
     ) : (
-      block(r, i)
+      block(r, f.body.indexOf(r))
     ),
   );
   const extras = f.extraImages.map((e) => <View key={e.imageId}>{image(e.imageId, e.caption, 260)}</View>);
 
   return (
     <>
-      <ScrollView key={f.id} contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
+      <ScrollView ref={scroll} key={f.id} contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
         <View style={{ gap: 4 }}>
-          <Text style={styles.title}>{f.title}</Text>
+          <Text style={styles.title}>{title}</Text>
           {f.subtitle ? <Text style={styles.meta}>{f.subtitle}</Text> : null}
           {f.tag ? <Badge label={f.tag.label} tone={f.tag.tone} style={styles.tag} /> : null}
           {options.cardSection !== false && (
             <Text style={[styles.meta, { color: accent.accentText }]}>
               {section}
-              {f.ruleRef ? ` · ${f.ruleRef}` : ''}
+              {ruleRef ? ` · ${ruleRef}` : ''}
             </Text>
           )}
         </View>
@@ -163,7 +185,7 @@ export function CardView({ figure: f, section, options = {} }: { figure: TheoryF
         <View style={{ flex: 1, backgroundColor: colors.bg }}>
           <View style={[styles.modalHead, { paddingTop: insets.top + spacing.md }]}>
             <Text style={[styles.text, { flex: 1, fontWeight: '700' }]} numberOfLines={2}>
-              {f.title}
+              {title}
             </Text>
             <Pressable onPress={() => setZoom(null)} hitSlop={12} accessibilityLabel={t('theory.close')}>
               <Text style={{ color: colors.text, fontSize: 26 }}>✕</Text>
@@ -179,6 +201,7 @@ export function CardView({ figure: f, section, options = {} }: { figure: TheoryF
 }
 
 const styles = StyleSheet.create({
+  choice: { flex: 1, minHeight: 48, justifyContent: 'center', padding: spacing.sm, borderWidth: 1, borderRadius: radius.control },
   title: { color: colors.text, fontSize: font.lg, fontWeight: '800' },
   meta: { color: colors.textDim, fontSize: font.xs, lineHeight: 17 },
   text: { color: colors.text, fontSize: font.sm, lineHeight: 21 },

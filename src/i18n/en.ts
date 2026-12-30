@@ -269,6 +269,8 @@ export const en: Record<Key, string> = {
   'widget.resume': 'Resume',
   'widget.speed': 'Speed',
   'widget.time': 'Time: {s} s',
+  'widget.seek': 'Timeline position',
+  'widget.rhythmHint': 'Each row shows a separate example. Bright segments indicate light, dark segments indicate gaps.',
   'widget.day': 'Day',
   'widget.night': 'Night',
   'widget.unavailable': 'This widget cannot be displayed.',
