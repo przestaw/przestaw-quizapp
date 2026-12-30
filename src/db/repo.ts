@@ -151,17 +151,23 @@ export async function getQuestionIdsByCourses(courseIds: string[]): Promise<Reco
   return out;
 }
 
-/** Pytania z opcjami i grafikami, w kolejności `ids`; pomija nieistniejące i nieopublikowane. */
-export async function getQuestionsByIds(ids: string[]): Promise<Question[]> {
+/** Opublikowane pytania w kolejności `ids`; na egzaminie używa wariantu grafiki, jeśli istnieje. */
+export async function getQuestionsByIds(ids: string[], { exam = false }: { exam?: boolean } = {}): Promise<Question[]> {
   if (ids.length === 0) return [];
   const db = await getContentDb();
   const ph = placeholders(ids.length);
+  const hasExamImages = exam && await db.getFirstAsync(
+    "SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'question_exam_images'",
+  );
+  const imageId = hasExamImages
+    ? 'COALESCE((SELECT image_id FROM main.question_exam_images WHERE question_id = q.id), q.image_id)'
+    : 'q.image_id';
 
   const qs = await db.getAllAsync<{
     id: string; text: string; type: string; hint: string | null; explanation: string | null;
     mnemonic: string | null; image_id: number | null; image_alt_text: string | null; suppress: string; lang: string | null;
   }>(
-    `SELECT q.id, q.text, q.type, q.hint, q.explanation, q.mnemonic, q.image_id, q.image_alt_text,
+    `SELECT q.id, q.text, q.type, q.hint, q.explanation, q.mnemonic, ${imageId} AS image_id, q.image_alt_text,
             q.glossary_suppress_until_answered AS suppress,
             (SELECT c.lang FROM module_questions mq JOIN modules m ON m.id = mq.module_id JOIN courses c ON c.id = m.course_id
               WHERE mq.question_id = q.id ORDER BY c.sort_order LIMIT 1) AS lang

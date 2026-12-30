@@ -31,6 +31,13 @@ meta (schema_version, content_version, built_at)
 
 Grafiki są obsługiwane w trzech miejscach: **pytanie**, **odpowiedź**, **uzasadnienie** (+ ikona/hero kursu).
 
+**Opcjonalny wariant egzaminacyjny.** Importer może dodać do bazy v14 tabelę
+`question_exam_images(question_id TEXT PRIMARY KEY REFERENCES questions(id), image_id INTEGER NOT NULL REFERENCES images(id))`.
+W `images` zapisuje oryginalny SVG jako BLOB UTF-8 z `mime = 'image/svg+xml'`, `width` i `height`.
+`buildExam` pobiera pytania przez `getQuestionsByIds(ids, { exam: true })`. Brak tabeli lub wpisu oznacza zwykłą
+grafikę z `questions.image_id`, tak jak w lekcji, powtórce, wyzwaniu i eksporcie Anki. Oba warianty mają ten sam
+opis `questions.image_alt_text`. Grafiki uzasadnienia (`explanation_images`) pojawiają się dopiero w wyniku egzaminu.
+
 Pole `glossary_suppress_until_answered` jest już w tabeli `questions`, ale osobna tabela słownika `glossary_terms` i dymki definicji są nadal elementem planu, nie stanu obecnego. Szczegóły: `GAMIFICATION_DESIGN.md` §12.
 
 ### 1.2 Seed: `scripts/seed_content_db.py` (`npm run db:seed`)
@@ -55,7 +62,7 @@ Wynik dla zestawu testowego: **2 kursy, 3 moduły, 5 pytań, 13 opcji, 3 rozdzia
 |---|---|
 | `content.ts` | otwiera `content.db`; gdy `meta.content_version` ≠ `CONTENT_VERSION`, **podmienia bazę** z assetu (`importDatabaseFromAssetAsync`, `forceOverwrite`) |
 | `repo.ts` | `getCourses/getModules/getLesson/getChallenge/getTotals/getTheory…`; aplikacja pokazuje tylko `status = 'published'` |
-| `images.ts` | czyta BLOB, buduje `data:` URI, cache LRU (80), hook `useDbImage` |
+| `images.ts` | czyta BLOB jako XML UTF-8 dla `SvgXml` lub `data:` URI dla rastrów, cache LRU (80), hook `useDbImage` |
 | `components/DbImage.tsx` | wyświetla grafikę z zachowaniem proporcji (`width/height` z bazy), stan ładowania i „Brak grafiki" |
 | `components/QuizParts.tsx` | `OptionCard` (tekst / grafika / oba + `feedback`), `ExplanationBlock` (tekst + grafiki z podpisami) |
 | `components/ContentGate.tsx` | ekran „Przygotowuję bazę…" przy pierwszym starcie (kopiowanie assetu) |
@@ -66,7 +73,7 @@ sesja to lekcja z modułu, `challenge` (zapisane kursy) albo `challenge:<courseI
 ### 1.4 Ograniczenia obecnej wersji
 
 - Postępy nadal w AsyncStorage (`user.db` — dalej w planie, `PROJECT_DESIGN.md` §2.2).
-- Obrazy ładowane jako `data:` URI — wystarcza dla małych grafik (≤ ~300 KB).
+- Rastry ładowane jako `data:` URI — wystarcza dla małych grafik (≤ ~300 KB).
 - Przy zmianie treści użytkownik pobiera nową aplikację (baza jest w APK); aktualizacja OTA bazy — poza zakresem.
 - W tym stanie sprawdzono `tsc` i seed (`--strict`); aplikacji nie uruchamiano na urządzeniu.
 

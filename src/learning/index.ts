@@ -247,7 +247,7 @@ export async function getDueCount(): Promise<number> {
 // ------------------------------------------------------------------ sesje
 
 async function makeSession(kind: SessionKind, moduleId: string | null, title: string, ids: string[]): Promise<Session> {
-  const questions = (await content.getQuestionsByIds(ids)).map((q) => ({ ...q, options: shuffleOptions(q.options) }));
+  const questions = (await content.getQuestionsByIds(ids, { exam: kind === 'exam' })).map((q) => ({ ...q, options: shuffleOptions(q.options) }));
   if (questions.length === 0) return { attemptId: null, kind, moduleId, title, questions: [], log: [] };
   const attemptId = await user.startAttempt({ kind, moduleId });
   return { attemptId, kind, moduleId, title, questions, log: [] };

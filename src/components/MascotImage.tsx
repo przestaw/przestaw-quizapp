@@ -32,6 +32,6 @@ function useMascotImageId(situation: MascotSituation): number | null {
 /** Maskotka z content.db; do czasu załadowania (lub gdy brak grafiki) rezerwuje miejsce, żeby układ nie skakał. */
 export function MascotImage({ situation = 'default', size = 96 }: { situation?: MascotSituation; size?: number }) {
   const { image } = useDbImage(useMascotImageId(situation));
-  if (!image) return <View style={{ width: size, height: size }} />;
+  if (!image || !('uri' in image)) return <View style={{ width: size, height: size }} />;
   return <Image source={{ uri: image.uri }} style={{ width: size, height: size }} resizeMode="contain" />;
 }

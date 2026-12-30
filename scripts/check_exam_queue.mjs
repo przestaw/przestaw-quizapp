@@ -261,17 +261,22 @@ try {
       catch (error) { db.exec('ROLLBACK'); throw error; }
     },
   }) });
-  const settings = { saveExams: false };
-  mock(join(out, 'i18n'), {});
+  const settings = { saveExams: false, lessonSize: 2, challengeSize: 2 };
+  mock(join(out, 'i18n'), { tNow: key => key });
   mock(join(out, 'lib/settings'), { getSettings: () => settings });
-  mock(join(out, 'db/content'), { CONTENT_VERSION: 'test-version' });
+  const content = new DatabaseSync(':memory:');
+  mock(join(out, 'db/content'), { CONTENT_VERSION: 'test-version', getContentDb: async () => ({
+    getFirstAsync: (sql, params = []) => content.prepare(sql).get(...params),
+    getAllAsync: (sql, params = []) => content.prepare(sql).all(...params),
+  }) });
   mock(join(out, 'db/repo'), {
+    ...require(join(out, 'db/repo')),
     getRanks: async () => [],
     isCorrect: (_, selected) => selected[0] === 'a',
-    getQuestionIdsByCourses: async (courses) => Object.fromEntries(courses.map(id => [id, ['q1']])),
   });
   const user = require(join(out, 'user/repo'));
-  const { finishSession, answerQuestion, getDueCount, setEnrolled } = require(join(out, 'learning'));
+  const { finishSession, answerQuestion, getDueCount, setEnrolled,
+    buildExam, buildLesson, buildChallenge, buildReview, getExportQuestions } = require(join(out, 'learning'));
   const session = async (kind, questions) => ({
     attemptId: await user.startAttempt({ kind, moduleId: null }), kind, moduleId: null, questions, log: [],
   });
@@ -373,6 +378,46 @@ try {
   console.log('  ok  saveExams włączone: przebieg z kolejnością opcji, wyborem, poprawnymi i pominiętymi; ponowienie po błędzie liczy XP raz');
   passed++;
 
+  const { getImage } = require(join(out, 'db/images'));
+  content.exec(readFileSync(join(root, 'db', 'schema_content.sql'), 'utf8'));
+  content.exec(`
+    INSERT INTO courses (id,slug,lang,source_bank,title,exam_questions,exam_minutes,exam_pass_percent)
+      VALUES ('demo','demo','en','test','Demo',2,1,50);
+    INSERT INTO modules (id,course_id,title) VALUES ('m','demo','Module');
+    INSERT INTO images (id,sha256,mime,width,height,bytes,data) VALUES (1,'a','image/png',1,1,3,x'89504E');
+    INSERT INTO questions (id,text,status,image_id,image_alt_text)
+      VALUES ('a','A','published',1,'Figure A'), ('b','B','published',1,'Figure B');
+    INSERT INTO module_questions VALUES ('m','a',1), ('m','b',2);
+  `);
+  const images = questions => Object.fromEntries(questions.map(item => [item.id, item.imageId]));
+  assert.deepEqual(images((await buildExam('demo')).questions), { a: 1, b: 1 });
+  assert.equal((await getImage(1)).uri, 'data:image/png;base64,iVBO');
+  console.log('  ok  egzamin bez tabeli wariantów: zwykłe grafiki');
+  passed++;
+
+  const xml = '<svg viewBox="0 0 40 30"><text>Żółć 90°</text></svg>';
+  const bytes = Buffer.from(xml);
+  content.prepare(`INSERT INTO images (id,sha256,mime,width,height,bytes,data)
+    VALUES (2,'b','image/svg+xml',40,30,?,?)`).run(bytes.length, bytes);
+  content.exec(`
+    CREATE TABLE question_exam_images (question_id TEXT PRIMARY KEY REFERENCES questions(id), image_id INTEGER NOT NULL REFERENCES images(id));
+    INSERT INTO question_exam_images VALUES ('a',2);
+  `);
+  const variant = (await buildExam('demo')).questions;
+  assert.deepEqual(images(variant), { a: 2, b: 1 });
+  assert.equal(variant.find(item => item.id === 'a').imageAlt, 'Figure A');
+  assert.deepEqual(await getImage(2), { xml, width: 40, height: 30 });
+  assert.deepEqual(images((await buildLesson('m')).questions), { a: 1, b: 1 });
+  assert.deepEqual(images((await buildChallenge('demo')).questions), { a: 1, b: 1 });
+  assert.deepEqual(images(await getExportQuestions('demo', 'all')), { a: 1, b: 1 });
+  await setEnrolled('demo', true);
+  db.exec("INSERT INTO question_state (question_id,due_at,updated_at) VALUES ('a','2000-01-01',1)");
+  assert.deepEqual(images((await buildReview()).questions), { a: 1 });
+  db.exec("DELETE FROM question_state WHERE question_id = 'a'");
+  await setEnrolled('demo', false);
+  console.log('  ok  wariant SVG UTF-8 tylko na egzaminie; brak wpisu, nauka i eksport: zwykłe grafiki');
+  passed++;
+
   db.exec(`CREATE TRIGGER fail_enroll BEFORE INSERT ON enrollments BEGIN SELECT RAISE(ABORT, 'enrollment failed'); END`);
   await assert.rejects(setEnrolled('demo', true), /enrollment failed/);
   assert.deepEqual(user.getEnrolledIds(), []);
@@ -383,6 +428,7 @@ try {
   assert.equal(await getDueCount(), 0);
   db.exec('ALTER TABLE question_state RENAME TO unavailable');
   await assert.rejects(getDueCount(), /no such table: question_state/);
+  content.close();
   db.close();
   console.log('  ok  SQLite: zapis na kurs dopiero po sukcesie, błąd odczytu powtórek nie zwraca zera');
   passed++;

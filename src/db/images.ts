@@ -1,8 +1,8 @@
-// Grafiki z content.db (tabela `images`) jako data URI, z pamięcią podręczną LRU i hookiem dla widoków.
+// Grafiki z content.db (tabela `images`), z pamięcią podręczną LRU i hookiem dla widoków.
 import { useEffect, useState } from 'react';
 import { getContentDb } from './content';
 
-export type DbImageData = { uri: string; width: number | null; height: number | null };
+export type DbImageData = { width: number | null; height: number | null } & ({ uri: string } | { xml: string });
 
 const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -24,7 +24,7 @@ export function toBase64(bytes: Uint8Array): string {
 const MAX_CACHE = 80;
 const cache = new Map<number, Promise<DbImageData | null>>();
 
-/** Grafika po id jako data URI z wymiarami (cache LRU do 80 pozycji); null = brak w bazie. */
+/** Raster jako data URI lub SVG jako XML z wymiarami (cache LRU do 80 pozycji); null = brak w bazie. */
 export function getImage(id: number): Promise<DbImageData | null> {
   const hit = cache.get(id);
   if (hit) {
@@ -39,7 +39,9 @@ export function getImage(id: number): Promise<DbImageData | null> {
       [id],
     );
     if (!row) return null;
-    return { uri: `data:${row.mime};base64,${toBase64(row.data)}`, width: row.width, height: row.height };
+    const { mime, width, height, data } = row;
+    if (mime === 'image/svg+xml') return { xml: new TextDecoder().decode(data), width, height };
+    return { uri: `data:${mime};base64,${toBase64(data)}`, width, height };
   })();
   cache.set(id, p);
   if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value as number);

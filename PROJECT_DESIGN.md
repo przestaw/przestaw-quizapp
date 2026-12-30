@@ -61,7 +61,7 @@ Dokument opisuje **stan faktyczny** (v0.1.0) oraz **plan** (oznaczony jako PLAN)
 - `theme/theme.ts` — paleta (tło `#0B0B0F`, akcent `#7950F2`, stal `#1C3A4B`), `radius = 3` (kanciaste panele).
 - `components/ui.tsx` — `Panel`, `SectionBar`, `Button`, `Stat`.
 - `components/DbImage.tsx`, `QuizParts.tsx` — grafiki z SQLite; odpowiedzi tekstowe/graficzne/mieszane; uzasadnienie z grafikami.
-- `db/` — `content.ts` (otwarcie i podmiana bazy), `repo.ts` (zapytania do `content.db`), `images.ts` (BLOB → `data:` URI, cache), `types.ts`, `contentVersion.ts` (generowany).
+- `db/` — `content.ts` (otwarcie i podmiana bazy), `repo.ts` (zapytania do `content.db`), `images.ts` (BLOB → `data:` URI lub XML, cache), `types.ts`, `contentVersion.ts` (generowany).
 - `lib/progress.ts` — prosty magazyn postępów w AsyncStorage (`xp`, passa, `answered`, `bestRun`); `lib/useAsync.ts` — loader asynchroniczny.
 - `lib/settings.ts` — ustawienia w AsyncStorage (`lang`, `lessonSize`, `challengeSize`, `accent`, `instantAnswer`, `enrolled`); `i18n/` — słowniki interfejsu (`pl.ts`, `en.ts`), kolejny język = nowy plik i wpis w `LANGS`.
 
@@ -114,7 +114,7 @@ Identyfikatory pytań/opcji to stabilne UUID z banku źródłowego — nie zmien
 | Dane | Gdzie | Uwagi |
 |---|---|---|
 | Treść: kursy → moduły → pytania → opcje | `assets/db/content.db` (SQLite, tylko do odczytu) | w APK; przy starcie kopiowana do katalogu bazy aplikacji, podmieniana po zmianie `content_version` |
-| Grafiki pytań, odpowiedzi, uzasadnień, ikony kursów | tabela `images` (BLOB, dedup po sha256) | `DbImage` → `data:` URI; opcja i uzasadnienie mogą mieć grafikę |
+| Grafiki pytań, odpowiedzi, uzasadnień, ikony kursów | tabela `images` (BLOB, dedup po sha256) | `DbImage`: rastry jako `data:` URI, SVG przez `SvgXml`. Opcjonalny wariant pytania na egzaminie: `question_exam_images` (zob. `DB_CONTENT_PLAN.md` §1.1). |
 | Plansze teorii | tabele `theory_chapters`/`theory_figures` + `images` | rozdziały → karty → plansze z odwołaniem do przepisu i opisem alternatywnym |
 | Postępy użytkownika | AsyncStorage, klucz `progress.v1` | `{ xp, streak, bestStreak, answered: {questionId: bool} }`, zapis po każdej odpowiedzi |
 

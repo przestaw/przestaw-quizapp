@@ -9,6 +9,7 @@ const root = resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
 const work = mkdtempSync(join(root, 'db', '.fixture-'));
 const fixture = join(work, 'content.db');
+let content;
 try {
   const py = spawnSync('python3', [join(root, 'scripts', 'make_fixture_db.py'), fixture], { encoding: 'utf8' });
   if (py.status !== 0) {
@@ -25,15 +26,21 @@ try {
 declare const require: (m: string) => any;
 declare const process: { env: Record<string, string | undefined> };
 export interface ContentDb {
+  close(): void;
   getAllAsync<T>(sql: string, params?: unknown[]): Promise<T[]>;
   getFirstAsync<T>(sql: string, params?: unknown[]): Promise<T | null>;
 }
 let db: ContentDb | null = null;
+export function closeContentDb() {
+  db?.close();
+  db = null;
+}
 export async function getContentDb(): Promise<ContentDb> {
   if (!db) {
     const { DatabaseSync } = require('node:sqlite');
     const conn = new DatabaseSync(process.env.FIXTURE_DB, { readOnly: true });
     db = {
+      close: () => conn.close(),
       async getAllAsync<T>(sql: string, params: unknown[] = []) { return conn.prepare(sql).all(...params) as T[]; },
       async getFirstAsync<T>(sql: string, params: unknown[] = []) { return (conn.prepare(sql).get(...params) ?? null) as T | null; },
     };
@@ -52,6 +59,7 @@ export async function getContentDb(): Promise<ContentDb> {
   }
 
   process.env.FIXTURE_DB = fixture;
+  content = require(join(out, 'content.js'));
   const repo = require(join(out, 'repo.js'));
 
   const exercised = new Set();
@@ -173,8 +181,8 @@ export async function getContentDb(): Promise<ContentDb> {
 
   await test('Demo PL/EN: start, quiz, egzamin i karty powiązane z pytaniami', async () => {
     // Start a fresh repository: the mascot lookup is cached for the app session.
+    content.closeContentDb();
     process.env.FIXTURE_DB = join(root, 'assets', 'db', 'content.db');
-    delete require.cache[join(out, 'content.js')];
     delete require.cache[join(out, 'repo.js')];
     const demo = require(join(out, 'repo.js'));
     const avatars = await demo.getAvatars();
@@ -212,5 +220,6 @@ export async function getContentDb(): Promise<ContentDb> {
   console.error(e);
   process.exitCode = 1;
 } finally {
+  content?.closeContentDb();
   rmSync(work, { recursive: true, force: true });
 }
