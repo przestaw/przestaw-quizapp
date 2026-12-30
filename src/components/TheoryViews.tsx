@@ -7,6 +7,7 @@ import { stopSound } from '../audio/sounds';
 import type { CardBlock, CardStep, ChapterOptions, TheoryFigure } from '../db/types';
 import { useT } from '../i18n';
 import { useAccent } from '../lib/settings';
+import { replacesMainImage } from '../lib/theory';
 import { colors, font, radius, spacing } from '@quiz/theme';
 import { DbImage } from './DbImage';
 import { TheoryWidget } from './TheoryWidgets';
@@ -59,9 +60,7 @@ export function CardView({ figure: f, section, options = {} }: { figure: TheoryF
 
   useEffect(() => () => stopSound(), [f.id]);
 
-  // Karta z obrazami lub widżetem w treści (np. „Za dnia” / „Nocą”) nie powtarza obrazu-miniatury nad tekstem.
-  const inlineImages = f.body.some((b) => b.imageId != null || b.widget);
-  const showHero = f.imageId != null && !inlineImages;
+  const showHero = f.imageId != null && !f.body.some(replacesMainImage);
   const textStyle = [styles.text, options.justify !== false && styles.justify];
 
   const image = (imageId: number, caption: string | null | undefined, maxHeight?: number) => (
@@ -93,7 +92,9 @@ export function CardView({ figure: f, section, options = {} }: { figure: TheoryF
         </View>
       ) : null}
       {b.gallery?.length ? <View style={{ gap: spacing.md }}>{b.gallery.map((g) => <View key={g.imageId}>{image(g.imageId, g.caption, b.maxHeight)}</View>)}</View> : null}
-      {b.widget ? <TheoryWidget kind={b.widget} params={b.params} /> : null}
+      {b.widget === 'unavailable' ? (
+        <Text style={styles.meta} accessibilityRole="alert">{t('widget.unavailable')}</Text>
+      ) : b.widget ? <TheoryWidget kind={b.widget} params={b.params} /> : null}
       {b.panel ? (
         <Panel style={{ gap: spacing.sm }}>
           {b.panel.title ? (

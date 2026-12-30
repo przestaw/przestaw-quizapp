@@ -1,6 +1,7 @@
 // Repozytorium TREŚCI (content.db), tylko odczyt. NIE zna użytkownika ani user.db (USER_DB_CONTRACT.md §1, §5).
 // Wszystkie funkcje zwracające identyfikatory pytań zwracają UNIKALNE id i tylko pytania `published`.
 import { getContentDb } from './content';
+import { readTheoryBody } from './widgets';
 import type { Avatar, ChapterOptions, Course, ExplanationImage, GlossaryTerm, Option, Question, QuizModule, Rank, TheoryChapter, TheoryFigure, TheoryLink } from './types';
 
 const PUBLISHED = "q.status = 'published'";
@@ -293,7 +294,7 @@ export async function getTheory(): Promise<TheoryChapter[]> {
     list.push({
       id: f.id, chapterId: f.chapter_id, title: f.title, subtitle: f.subtitle, tag: parseJsonObject<NonNullable<TheoryFigure['tag']>>(f.tag),
       caption: f.caption, alt: f.alt_text, ruleRef: f.rule_ref, imageId: f.image_id,
-      body: parseJsonArray<TheoryFigure['body'][number]>(f.body), extraImages: extraBy.get(f.id) ?? [],
+      body: readTheoryBody(f.body, f.id), extraImages: extraBy.get(f.id) ?? [],
     });
     figBy.set(f.chapter_id, list);
   }

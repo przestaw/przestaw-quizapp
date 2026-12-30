@@ -15,7 +15,7 @@ try {
   const tsc = spawnSync(
     process.execPath,
     [require.resolve('typescript/bin/tsc'), '--outDir', out, '--module', 'commonjs', '--target', 'es2020', '--strict', '--skipLibCheck', '--ignoreConfig',
-      ...['theme/accents', 'theme/theme', 'user/schema', 'user/srs', 'user/xp', 'user/ares', 'user/stats', 'user/summary', 'learning/coach', 'learning/glossary', 'learning/exam', 'learning/options'].map((f) => join(root, 'src', `${f}.ts`))],
+      ...['theme/accents', 'theme/theme', 'user/schema', 'user/srs', 'user/xp', 'user/ares', 'user/stats', 'user/summary', 'learning/coach', 'learning/glossary', 'learning/exam', 'learning/options', 'db/widgets', 'lib/lightRhythm'].map((f) => join(root, 'src', `${f}.ts`))],
     { encoding: 'utf8' },
   );
   if (tsc.status !== 0) {
@@ -31,6 +31,8 @@ try {
   const glossary = require(join(out, 'learning', 'glossary.js'));
   const exam = require(join(out, 'learning', 'exam.js'));
   const { shuffleOptions, canRevealAnswer, revealedOptionIds } = require(join(out, 'learning', 'options.js'));
+  const { readTheoryBody, replacesMainImage } = require(join(out, 'db', 'widgets.js'));
+  const { lampColor, windowSegments } = require(join(out, 'lib', 'lightRhythm.js'));
 
   let passed = 0;
   const test = (name, fn) => {
@@ -39,6 +41,50 @@ try {
     console.log('  ok  ' + name);
   };
   const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h, 0, 0);
+
+  test('rytm zachowuje ilustrację, zmienia kolor i przycina ostatni błysk do okna', () => {
+    const row = { code: 'AB', period_s: 3, on: [[0, 1, 'blue'], [1.5, 1, 'yellow']] };
+    const [block] = readTheoryBody(JSON.stringify([{ widget: 'light-rhythm', params: { span_s: 6, rows: [row] } }]), 'a');
+    assert.equal(block.widget, 'light-rhythm');
+    assert.equal(replacesMainImage(block), false);
+    assert.deepEqual([0, 1, 1.5, 2.5, 3].map(t => lampColor(row, t)), ['blue', null, 'yellow', null, 'blue']);
+    assert.deepEqual(windowSegments(row, 3.5), [
+      { start: 0, len: 1, color: 'blue' }, { start: 1.5, len: 1, color: 'yellow' }, { start: 3, len: 0.5, color: 'blue' },
+    ]);
+  });
+
+  test('kroki i panele wektorowe nie gubią tekstu ani kolejności bloków', () => {
+    const flow = { widget: 'flow-steps', params: { steps: [{ label: 'One' }, { label: 'Two', text: 'B' }] } };
+    const vector = { widget: 'vector-scene', params: { panels: [{ viewBox: '0 0 10 10', aspectRatio: 1, vectors: [{ from: [0, 0], to: [2, 1], color: 'red' }] }] } };
+    const input = [{ panel: { blocks: [flow] } }, vector];
+    const blocks = readTheoryBody(JSON.stringify(input), 'b');
+    assert.deepEqual(blocks, input);
+    assert.equal(replacesMainImage(blocks[1]), true);
+  });
+
+  test('błędny rytm i nieznany widżet nie ukrywają ilustracji ani sąsiedniego tekstu', () => {
+    const invalid = { widget: 'light-rhythm', params: { span_s: 5, rows: [{ code: 'A', period_s: 0, on: [[0, 1, 'red']] }] } };
+    const blocks = readTheoryBody(JSON.stringify([invalid, { widget: 'future', params: {}, text: 'A' }, { text: 'B' }]), 'c');
+    assert.equal(blocks.some(replacesMainImage), false);
+    assert.deepEqual(blocks.map(b => b.widget), ['unavailable', 'unavailable', undefined]);
+    assert.deepEqual(blocks.slice(1).map(b => b.text), ['A', 'B']);
+  });
+
+  test('scena wymaga obu trybów i dodatniego kroku rysowania', () => {
+    const rect = [0, 0, 320, 200];
+    const item = {
+      rect, image: { day: 3, night: 4 }, fade: [[0, 1], [1, 0]], foam: [5, 50, 60, 3, 10],
+      lights: [[15, 5, 2, '#fff']], shapes: [{ t: 'circle', p: [15, 5, 2] }],
+    };
+    const params = { view: [320, 200], start: 'day', background: { day: { image: 1, rect }, night: { image: 2, rect } }, items: [item] };
+    const read = () => readTheoryBody(JSON.stringify([{ widget: 'layer-scene', params }]), 'd')[0];
+    assert.equal(read().widget, 'layer-scene');
+    item.foam[4] = 0;
+    assert.equal(read().widget, 'unavailable');
+    item.foam[4] = 10;
+    delete item.image.night;
+    assert.equal(read().widget, 'unavailable');
+  });
 
   test('akcenty: kontrast tekstu i obramowań dla wszystkich zapisanych identyfikatorów', () => {
     const { ACCENTS } = require(join(out, 'theme', 'accents.js'));

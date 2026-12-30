@@ -21,6 +21,7 @@ try {
   mkdirSync(src);
   copyFileSync(join(root, 'src', 'db', 'repo.ts'), join(src, 'repo.ts'));
   copyFileSync(join(root, 'src', 'db', 'types.ts'), join(src, 'types.ts'));
+  copyFileSync(join(root, 'src', 'db', 'widgets.ts'), join(src, 'widgets.ts'));
   // atrapa ./content: ten sam interfejs co expo-sqlite (getAllAsync/getFirstAsync), ale nad node:sqlite
   writeFileSync(join(src, 'content.ts'), `
 declare const require: (m: string) => any;

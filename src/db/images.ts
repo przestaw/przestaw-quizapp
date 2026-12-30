@@ -1,6 +1,7 @@
 // Grafiki z content.db (tabela `images`), z pamięcią podręczną LRU i hookiem dla widoków.
 import { useEffect, useState } from 'react';
 import { getContentDb } from './content';
+import type { LayerParams, Mode } from './types';
 
 export type DbImageData = { width: number | null; height: number | null } & ({ uri: string } | { xml: string });
 
@@ -47,6 +48,22 @@ export function getImage(id: number): Promise<DbImageData | null> {
   if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value as number);
   p.catch(() => cache.delete(id));
   return p;
+}
+
+/** Wszystkie warstwy trybu muszą być gotowe, zanim pokażemy scenę. */
+export async function getSceneImages(p: LayerParams, mode: Mode) {
+  async function raster(id: number) {
+    const image = await getImage(id);
+    if (!image || !('uri' in image)) throw new Error(`Invalid scene bitmap: ${id}`);
+    return image.uri;
+  }
+  const [background, items, own, overlay] = await Promise.all([
+    raster(p.background[mode].image),
+    Promise.all(p.items.map(item => raster(item.image[mode]))),
+    p.own && raster(p.own[mode]),
+    p.overlay && raster(p.overlay[mode]),
+  ]);
+  return { background, items, own, overlay };
 }
 
 /** Surowe bajty grafiki (np. do eksportu talii Anki), bez cache; null = brak w bazie. */

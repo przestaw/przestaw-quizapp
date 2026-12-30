@@ -1,5 +1,6 @@
 // Pomocnicze funkcje CZYSTE dla widoków Teorii: spłaszczanie drzewa działów do listy kart i opis kart.
 import type { ChapterOptions, TheoryChapter, TheoryFigure } from '../db/types';
+export { replacesMainImage } from '../db/widgets';
 
 /** Karta na liście działu: plansza, etykieta podrozdziału i opcje układu działu. */
 export type TheoryCard = { figure: TheoryFigure; section: string; options: ChapterOptions };

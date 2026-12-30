@@ -19,6 +19,24 @@ więc Run działa bez Metro. Do szybkiej pracy z hot reload usuń tę linię i u
 - `db/demo.json` — neutralne kursy PL i EN. `npm run db:seed` odtwarza wyłącznie demo i jego wersję na schemacie z `db/schema_content.sql` (Python 3.11+ z `sqlite3.serialize`). Do uruchomienia gotowej aplikacji nie trzeba generować bazy.
 - `npm run check` wymaga Node z `node:sqlite` i Pythona 3. Sprawdza m.in. logikę nauki oraz zapytania do bazy testowej i demo.
 
+## Widżety na kartach teorii
+
+`theory_figures.body` zawiera listę bloków JSON. Blok z polami `widget` i `params` działa w czytniku
+oraz w widoku otwieranym z pytania. [Typy i walidacja](src/db/widgets.ts) nie wymagają zmiany schematu bazy.
+Poza `bar-chart`, `sector-diagram` i `sound-list` czytnik obsługuje:
+
+- `flow-steps` — kolejne kroki z etykietą i opcjonalnym objaśnieniem.
+- `light-rhythm` — wspólną oś czasu `span_s`, okresy `period_s` i odcinki `on` w sekundach.
+  Każdy odcinek ma początek, czas trwania i opcjonalny kolor. Pauza i zmiana tempa nie zerują czasu.
+  Przy ograniczeniu ruchu animację uruchamia się ręcznie. Ilustracja główna pozostaje widoczna.
+- `vector-scene` — pojedynczą planszę SVG lub zestaw `panels` z legendą. Na wąskim ekranie panele są jeden pod drugim.
+- `layer-scene` — dwa widoki (`day`, `night`) z osobnymi rastrami, figurami i punktami świetlnymi.
+  `start` wybiera pierwszy widok lub losuje go (`random`). Identyfikatory obrazów muszą wskazywać
+  odpowiednie rekordy `images` w docelowej bazie. Scena czeka na komplet obrazów wybranego widoku.
+
+Nieznany typ lub odrzucone parametry powodują wyświetlenie komunikatu przy bloku. Taki blok nie zastępuje
+ilustracji głównej. Widżety kart nie zmieniają sposobu wyświetlania pytań i egzaminów.
+
 ## Eksport i zapis egzaminów
 
 - Ustawienie „Zapisuj przebieg egzaminów” (`saveExams`, domyślnie wyłączone). Wyłączone: egzamin zapisuje wynik, XP, poprawność odpowiedzi na każde pytanie i powtórki,

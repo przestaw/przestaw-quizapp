@@ -262,6 +262,13 @@ export const en: Record<Key, string> = {
   'pager.next': 'Next',
   'widget.play': 'Play',
   'widget.stop': 'Stop',
+  'widget.pause': 'Pause',
+  'widget.resume': 'Resume',
+  'widget.speed': 'Speed',
+  'widget.time': 'Time: {s} s',
+  'widget.day': 'Day',
+  'widget.night': 'Night',
+  'widget.unavailable': 'This widget cannot be displayed.',
 
   'coach.title': 'LEARNING LOG',
   'coach.goal_complete': 'Today’s goal is done. Time to rest.',

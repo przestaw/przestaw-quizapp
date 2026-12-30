@@ -378,7 +378,7 @@ try {
   console.log('  ok  saveExams włączone: przebieg z kolejnością opcji, wyborem, poprawnymi i pominiętymi; ponowienie po błędzie liczy XP raz');
   passed++;
 
-  const { getImage } = require(join(out, 'db/images'));
+  const { getImage, getSceneImages } = require(join(out, 'db/images'));
   content.exec(readFileSync(join(root, 'db', 'schema_content.sql'), 'utf8'));
   content.exec(`
     INSERT INTO courses (id,slug,lang,source_bank,title,exam_questions,exam_minutes,exam_pass_percent)
@@ -392,6 +392,12 @@ try {
   const images = questions => Object.fromEntries(questions.map(item => [item.id, item.imageId]));
   assert.deepEqual(images((await buildExam('demo')).questions), { a: 1, b: 1 });
   assert.equal((await getImage(1)).uri, 'data:image/png;base64,iVBO');
+  const scene = {
+    background: { day: { image: 1 }, night: { image: 1 } },
+    items: [{ image: { day: 1, night: 99 } }],
+  };
+  assert.deepEqual((await getSceneImages(scene, 'day')).items, ['data:image/png;base64,iVBO']);
+  await assert.rejects(getSceneImages(scene, 'night'), /Invalid scene bitmap: 99/);
   console.log('  ok  egzamin bez tabeli wariantów: zwykłe grafiki');
   passed++;
 

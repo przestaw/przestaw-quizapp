@@ -1,4 +1,6 @@
 // Typy modelu treści (content.db). Kod zna tylko KSZTAŁT danych — znaczenie treści (temat, nazwy, parametry) jest w bazie.
+import type { WidgetBlock } from './widgets';
+export type { LayerParams, Mode, RhythmRow, SceneShape, VectorPanel, WidgetKind, WidgetParams } from './widgets';
 
 export type Option = {
   id: string;
@@ -61,7 +63,7 @@ export type CardStep = { text: string; imageId: number | null };
  * Blok treści karty (`theory_figures.body`). Pola są niezależne i łączą się dowolnie; kolejność renderowania w bloku:
  * placeholder, heading, text, imageId, steps, bullets, gallery, widget, panel.
  */
-export type CardBlock = {
+export type CardBlock = WidgetBlock & {
   heading?: string | null;
   text?: string | null;
   /** Tekst przygaszony (np. „w przygotowaniu”). */
@@ -72,9 +74,6 @@ export type CardBlock = {
   maxHeight?: number;
   /** Kolejne obrazy z `grid` układane po dwa w rzędzie. */
   grid?: boolean;
-  /** Typ widżetu z rejestru (TheoryWidgets) i jego parametry z bazy. */
-  widget?: string | null;
-  params?: Record<string, unknown>;
   /** Numerowane kroki z opcjonalną ilustracją. */
   steps?: CardStep[];
   bullets?: string[];

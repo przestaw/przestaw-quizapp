@@ -43,6 +43,7 @@ export type { ExamConfig, TheoryLink } from '../db/types';
 export const getTheoryLinksForQuestion = (questionId: string) => content.getTheoryLinksForQuestion(questionId);
 /** Drzewo Teorii (działy, karty, opcje układu) — widoki nie czytają bazy bezpośrednio. */
 export const getTheory = content.getTheory;
+export { getSceneImages } from '../db/images';
 /** Postacie do wyboru w profilu. */
 export const getAvatars = content.getAvatars;
 /** Grafiki maskotki: postać -> sytuacja -> id grafiki. */

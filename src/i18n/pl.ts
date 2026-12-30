@@ -275,6 +275,13 @@ export const pl = {
   'pager.next': 'Następny',
   'widget.play': 'Odtwórz',
   'widget.stop': 'Zatrzymaj',
+  'widget.pause': 'Wstrzymaj',
+  'widget.resume': 'Wznów',
+  'widget.speed': 'Tempo',
+  'widget.time': 'Czas: {s} s',
+  'widget.day': 'Dzień',
+  'widget.night': 'Noc',
+  'widget.unavailable': 'Nie można wyświetlić tego widżetu.',
 
   // karta dnia na Starcie (teksty tematyczne nadpisuje baza: ui_texts)
   'coach.title': 'DZIENNIK NAUKI',
