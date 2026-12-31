@@ -24,6 +24,10 @@ więc Run działa bez Metro. Do szybkiej pracy z hot reload usuń tę linię i u
 `theory_figures.body` zawiera listę bloków JSON. Blok z polami `widget` i `params` działa w czytniku
 oraz w widoku otwieranym z pytania. [Typy i walidacja](src/db/widgets.ts) nie wymagają zmiany schematu bazy.
 
+Jeśli rozdziały główne mają różne wartości `theory_chapters.lang`, lista teorii pozwala wybrać język.
+Domyślnie pokazuje język interfejsu, a gdy go brakuje — pierwszy dostępny. Odsyłacz z pytania
+otwiera przypisaną kartę niezależnie od filtra listy.
+
 Na głównym poziomie karty `choice: {name, options: [{label, title?, ruleRef?}], scrollToTop?}`
 tworzy przełącznik. `when: {"tryb": 1}` pokazuje blok po wyborze drugiej opcji przełącznika `tryb`.
 Domyślna jest pierwsza opcja (indeks 0). Wszystkie warunki muszą być spełnione. Wspólna nazwa
@@ -142,6 +146,8 @@ obejmują też samodzielne bazy `.anki2`; nie są one tym samym co pakiety `.apk
 ## Motyw Przestaw
 
 Wzorzec CSS i makiety są w submodule `theme/zensical_przestaw`. Aplikacja korzysta z natywnych stylów `src/theme/`, bez przeglądarki i generatora CSS. `npm run check:logic` sprawdza zgodność z paletą i promieniami CSS oraz kontrast siedmiu akcentów.
+
+W teorii `reading` w `src/theme/theme.ts` odwzorowuje `przestaw-reading.css` (1 rem = 20 dp). Limit 75 ch dotyczy tekstu i list, nie plansz. Akcent z ustawień wyróżnia m.in. numerację, ramki i postęp odsłuchu. Kolory świateł i oznaczeń na ilustracjach wynikają z treści karty.
 
 ## Jako submoduł
 

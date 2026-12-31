@@ -6,7 +6,7 @@ import { useT } from '../i18n';
 import { getSceneImages } from '../learning';
 import { useAccent } from '../lib/settings';
 import { useAsync } from '../lib/useAsync';
-import { colors, font, radius, spacing } from '@quiz/theme';
+import { colors, radius, reading, spacing } from '@quiz/theme';
 
 function Bitmap({ uri, rect: [x, y, width, height] }: { uri: string; rect: number[] }) {
   return <SvgImage href={uri} x={x} y={y} width={width} height={height} preserveAspectRatio="none" />;
@@ -161,10 +161,10 @@ export function LayerScene({ p }: { p: LayerParams }) {
 
 const styles = StyleSheet.create({
   chart: { backgroundColor: colors.panel, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: spacing.sm },
-  title: { color: colors.text, fontSize: font.sm, fontWeight: '700' },
+  title: reading.subheading,
   viewport: { width: '100%', backgroundColor: '#000', borderRadius: radius.control, overflow: 'hidden', justifyContent: 'center' },
   controls: { flexDirection: 'row', gap: spacing.sm },
   button: { flex: 1, minHeight: 48, borderRadius: radius.control, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  note: { color: colors.textDim, fontSize: font.xs, lineHeight: 16 },
+  note: { ...reading.meta, maxWidth: reading.measure },
   error: { color: colors.errorBorder, textAlign: 'center' },
 });

@@ -197,7 +197,9 @@ export async function getContentDb(): Promise<ContentDb> {
     for (const c of courses) {
       assert.ok(ranks.length && ranks.every(r => texts[c.lang][`rank.${r.id}`]));
       const terms = await demo.getGlossary(c.lang);
-      const cards = chapters.find(ch => ch.id === c.id).figures;
+      const chapter = chapters.find(ch => ch.id === c.id);
+      assert.equal(chapter.lang, c.lang);
+      const cards = chapter.figures;
       const ids = (await demo.getQuestionIdsByCourses([c.id]))[c.id];
       assert.ok(c.exam.questions > 0 && c.exam.questions <= ids.length);
       const questions = await demo.getQuestionsByIds(ids);

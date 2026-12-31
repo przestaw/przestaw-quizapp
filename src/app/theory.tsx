@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DbImage } from '../components/DbImage';
-import { SectionBar } from '../components/ui';
+import { Chips, SectionBar } from '../components/ui';
 import { getTheory } from '../learning';
 import type { TheoryChapter } from '../db/types';
 import { useT } from '../i18n';
-import { useAccent } from '../lib/settings';
+import { useAccent, useSettings } from '../lib/settings';
 import { useAsync } from '../lib/useAsync';
-import { colors, font, radius, spacing } from '@quiz/theme';
+import { colors, radius, reading, spacing } from '@quiz/theme';
 
 /** Liczba kart działu (z podrozdziałami). */
 function cardCount(ch: TheoryChapter): number {
@@ -19,22 +20,34 @@ function cardCount(ch: TheoryChapter): number {
 export default function Theory() {
   const t = useT();
   const accent = useAccent();
+  const { lang } = useSettings();
+  const [selected, setSelected] = useState<string>();
   const { data, error } = useAsync(getTheory, []);
 
   if (error) return <Text style={styles.err}>{error}</Text>;
   if (!data) return <ActivityIndicator style={{ marginTop: spacing.xl }} color={accent.accentText} />;
   if (data.length === 0) return <Text style={styles.note}>{t('theory.empty')}</Text>;
+  const languages = [...new Set(data.map(ch => ch.lang))];
+  const active = selected ?? (languages.includes(lang) ? lang : languages[0]);
 
   return (
     <FlatList
       contentContainerStyle={{ padding: spacing.lg }}
-      ListHeaderComponent={<SectionBar title={t('nav.theory')} />}
-      data={data}
+      ListHeaderComponent={
+        <View style={{ gap: spacing.sm, marginBottom: spacing.md }}>
+          <SectionBar title={t('nav.theory')} />
+          {languages.length > 1 && (
+            <Chips options={languages.map(value => ({ value, label: value.toUpperCase() }))}
+              value={active} onChange={setSelected} />
+          )}
+        </View>
+      }
+      data={data.filter(ch => ch.lang === active)}
       keyExtractor={(g) => g.id}
       ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
       renderItem={({ item: g }) => (
         <Pressable
-          style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+          style={({ pressed }) => [styles.card, pressed && { borderColor: accent.line }]}
           onPress={() => router.push(`/section/${g.id}`)}
         >
           {g.iconImageId != null ? <DbImage imageId={g.iconImageId} alt={g.title} fixedSize={56} /> : <View style={styles.iconPlaceholder} />}
@@ -57,9 +70,9 @@ export default function Theory() {
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.panelAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: spacing.md },
   iconPlaceholder: { width: 56, height: 56 },
-  title: { color: colors.text, fontSize: font.md, fontWeight: '700' },
-  meta: { fontSize: font.xs, marginTop: 2 },
-  desc: { color: colors.textDim, fontSize: font.xs, marginTop: 4 },
-  note: { color: colors.textDim, fontSize: font.xs, padding: spacing.lg },
+  title: reading.subheading,
+  meta: { ...reading.meta, marginTop: 2 },
+  desc: { ...reading.meta, marginTop: 4, maxWidth: reading.measure },
+  note: { ...reading.meta, padding: spacing.lg },
   err: { color: colors.errorBorder, padding: spacing.lg },
 });

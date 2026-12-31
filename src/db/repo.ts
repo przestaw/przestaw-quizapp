@@ -270,8 +270,8 @@ export function getMascotImageIds(): Promise<Record<string, Record<string, numbe
 export async function getTheory(): Promise<TheoryChapter[]> {
   const db = await getContentDb();
   const chapters = await db.getAllAsync<{
-    id: string; parent_id: string | null; title: string; description: string | null; icon_image_id: number | null; options: string | null;
-  }>('SELECT id, parent_id, title, description, icon_image_id, options FROM theory_chapters ORDER BY position');
+    id: string; parent_id: string | null; lang: string; title: string; description: string | null; icon_image_id: number | null; options: string | null;
+  }>('SELECT id, parent_id, lang, title, description, icon_image_id, options FROM theory_chapters ORDER BY position');
   const figures = await db.getAllAsync<{
     id: string; chapter_id: string; title: string; subtitle: string | null; tag: string | null; caption: string | null; alt_text: string | null;
     rule_ref: string | null; image_id: number | null; body: string | null;
@@ -300,7 +300,7 @@ export async function getTheory(): Promise<TheoryChapter[]> {
   }
   const nodes = new Map<string, TheoryChapter>(
     chapters.map((c) => [c.id, {
-      id: c.id, title: c.title, description: c.description, iconImageId: c.icon_image_id,
+      id: c.id, lang: c.lang, title: c.title, description: c.description, iconImageId: c.icon_image_id,
       options: parseJsonObject<ChapterOptions>(c.options) ?? {}, figures: figBy.get(c.id) ?? [], children: [],
     }]),
   );

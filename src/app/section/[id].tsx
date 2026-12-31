@@ -9,7 +9,7 @@ import { useT } from '../../i18n';
 import { useAccent } from '../../lib/settings';
 import { cardListMeta, flattenCards } from '../../lib/theory';
 import { useAsync } from '../../lib/useAsync';
-import { colors, font, radius, spacing } from '@quiz/theme';
+import { colors, radius, reading, spacing } from '@quiz/theme';
 
 /** Dział Teorii: jedna lista kart; podrozdział jest etykietą karty. Nagłówek, wstęp i miniatury wg opcji działu z bazy. */
 export default function TheorySection() {
@@ -48,7 +48,7 @@ export default function TheorySection() {
       keyExtractor={(c) => c.figure.id}
       ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
       renderItem={({ item, index }) => (
-        <Pressable style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]} onPress={() => router.push(`/card/${item.figure.id}`)}>
+        <Pressable style={({ pressed }) => [styles.card, pressed && { borderColor: accent.line }]} onPress={() => router.push(`/card/${item.figure.id}`)}>
           {o.listThumbs !== false && <DbImage imageId={item.figure.imageId} alt={item.figure.title} fixedSize={48} style={styles.thumb} />}
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>
@@ -65,10 +65,10 @@ export default function TheorySection() {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  note: { color: colors.textDim, fontSize: font.xs, lineHeight: 17 },
+  note: { ...reading.body, maxWidth: reading.measure },
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.panelAlt, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: spacing.md },
-  title: { color: colors.text, fontSize: font.md, fontWeight: '700' },
-  meta: { fontSize: font.xs, marginTop: 2 },
+  title: reading.subheading,
+  meta: { ...reading.meta, marginTop: 2 },
   thumb: { borderRadius: radius.control },
   err: { color: colors.errorBorder, padding: spacing.lg },
 });

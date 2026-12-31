@@ -184,6 +184,21 @@ try {
     assert.equal(`${radius.pill}px`, tokens['radius-pill']);
   });
 
+  test('teoria: rozmiary i interlinia z przestaw-reading.css', () => {
+    const { reading } = require(join(out, 'theme', 'theme.js'));
+    const css = readFileSync(join(root, 'theme/zensical_przestaw/overrides/assets/przestaw/przestaw-reading.css'), 'utf8');
+    const check = (selector, style, unit, base) => {
+      const rule = css.split(`${selector} {`)[1].split('}')[0];
+      const size = Number(rule.match(new RegExp(`font-size:\\s*([\\d.]+)${unit};`))[1]) * base;
+      const leading = Number(rule.match(/line-height:\s*([\d.]+);/)[1]);
+      assert.equal(style.fontSize, Math.round(size), selector);
+      assert.equal(style.lineHeight, Math.round(size * leading), selector);
+    };
+    check('.md-typeset', reading.body, 'rem', 20);
+    check('.md-typeset h1', reading.title, 'em', reading.body.fontSize);
+    check('.md-typeset table:not([class])', reading.inset, 'rem', 20);
+  });
+
   test('user.db: aktualizacja zachowuje XP, passę i zapis na kurs, nie resetuje nieznanej wersji', () => {
     const { migrationSql } = require(join(out, 'user', 'schema.js'));
     const db = new DatabaseSync(':memory:');

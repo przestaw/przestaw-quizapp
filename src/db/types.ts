@@ -125,6 +125,7 @@ export type ChapterOptions = {
 
 export type TheoryChapter = {
   id: string;
+  lang: string;
   title: string;
   description: string | null;
   iconImageId: number | null;

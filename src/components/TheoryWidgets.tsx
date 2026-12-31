@@ -9,7 +9,7 @@ import { useAsync } from '../lib/useAsync';
 import { useT } from '../i18n';
 import { lampColor, windowSegments } from '../lib/lightRhythm';
 import { useAccent, useSettings } from '../lib/settings';
-import { colors, font, radius, spacing } from '@quiz/theme';
+import { colors, font, radius, reading, spacing } from '@quiz/theme';
 import { LayerScene } from './LayerScene';
 
 // Widżety kart Teorii: rejestr TYP -> komponent. Cała treść (tytuły, serie, sektory, wiersze, dźwięki) przychodzi
@@ -138,6 +138,7 @@ function Pattern({ pattern, tokens, color }: { pattern: string; tokens: Record<s
 /** Lista dźwięków z odsłuchem: `{title, tokens, rows: [{pattern, soundId, label}], note}`. */
 function TimedPattern({ row, time }: { row: SoundRow; time: number | null }) {
   const { lang } = useSettings();
+  const accent = useAccent();
   const t = useT();
   const spans = row.spans ?? [];
   const index = time == null ? -1 : spans.findIndex(([a, b]) => time >= a && time < b);
@@ -149,9 +150,10 @@ function TimedPattern({ row, time }: { row: SoundRow; time: number | null }) {
           const duration = Math.round((b - a) * 100) / 100;
           const progress = time == null ? 0 : Math.max(0, Math.min(1, (time - a) / (b - a)));
           return (
-            <View key={i} style={[styles.pulse, { minWidth: Math.min(72, 20 + duration * 10) }, i === index && styles.live]}>
-              <View style={[styles.elapsed, { width: `${progress * 100}%` }]} />
-              <Text style={styles.sectorName}>{lang === 'pl' ? String(duration).replace('.', ',') : duration} s</Text>
+            <View key={i} style={[styles.pulse, { minWidth: Math.min(72, 20 + duration * 10) },
+              i === index && { borderColor: accent.accentText, backgroundColor: accent.bar }]}>
+              <View style={[styles.elapsed, { backgroundColor: accent.fill, width: `${progress * 100}%` }]} />
+              <Text style={[styles.sectorName, { color: accent.onFill }]}>{lang === 'pl' ? String(duration).replace('.', ',') : duration} s</Text>
             </View>
           );
         })}
@@ -503,12 +505,12 @@ export function TheoryWidget<K extends WidgetKind>({ kind, params }: { kind: K; 
 
 const styles = StyleSheet.create({
   chart: { backgroundColor: colors.panel, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: spacing.sm },
-  chartTitle: { color: colors.text, fontSize: font.sm, fontWeight: '700' },
+  chartTitle: reading.subheading,
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   swatch: { width: 10, height: 10, borderRadius: 2 },
   dim: { color: colors.textDim, fontSize: font.xs },
-  note: { color: colors.textDim, fontSize: font.xs, lineHeight: 16 },
+  note: { ...reading.meta, maxWidth: reading.measure },
   rangeGroup: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.border },
   rangeLabel: { width: 84, color: colors.text, fontSize: font.xs },
   rangeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -526,11 +528,10 @@ const styles = StyleSheet.create({
   tokenLabel: { color: colors.text, fontSize: 10, fontWeight: '600', backgroundColor: colors.panelAlt, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 9 },
   sigLabel: { flex: 1, color: colors.text, fontSize: font.xs, lineHeight: 17 },
   pulses: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, alignItems: 'center' },
-  pulse: { padding: 3, borderRadius: radius.badge, backgroundColor: '#294051', overflow: 'hidden', alignItems: 'center', borderWidth: 1, borderColor: '#43637a' },
-  live: { borderColor: '#fee191', backgroundColor: '#6a4917' },
-  elapsed: { position: 'absolute', top: 0, bottom: 0, left: 0, backgroundColor: '#19614e' },
+  pulse: { padding: 3, borderRadius: radius.badge, backgroundColor: colors.panelAlt, overflow: 'hidden', alignItems: 'center', borderWidth: 1, borderColor: colors.borderStrong },
+  elapsed: { position: 'absolute', top: 0, bottom: 0, left: 0 },
   flowBox: { flexDirection: 'row', gap: spacing.sm, backgroundColor: colors.panelAlt, borderRadius: radius.control, borderLeftWidth: 3, padding: spacing.md },
-  flowText: { color: colors.textDim, fontSize: font.sm, lineHeight: 20 },
+  flowText: { ...reading.inset, maxWidth: reading.measure },
   lamp: { width: 22, height: 22, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.borderStrong },
   strip: { height: 12, borderRadius: 3, backgroundColor: '#2C3443', overflow: 'hidden' },
   flash: { position: 'absolute', top: 0, bottom: 0, minWidth: 2 },

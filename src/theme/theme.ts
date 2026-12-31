@@ -30,3 +30,16 @@ export const radius = {
 };
 
 export const font = { xs: 12, sm: 14, md: 16, lg: 20, xl: 26 };
+
+// przestaw-reading.css: 1 rem = 20 dp. RN nie ma ch, przybliżamy szerokość cyfry przez 0,56 em.
+const bodySize = 0.85 * 20;
+const heading = { color: colors.text, fontWeight: '600' } as const;
+export const reading = {
+  measure: Math.round(75 * 0.56 * bodySize),
+  title: { ...heading, fontSize: 28, lineHeight: 36, letterSpacing: -0.42 },
+  heading: { ...heading, fontSize: font.lg, lineHeight: 28, letterSpacing: -0.3 },
+  subheading: { ...heading, fontSize: font.md, lineHeight: 22, letterSpacing: -0.24 },
+  body: { color: colors.text, fontSize: bodySize, lineHeight: 30 },
+  inset: { color: colors.text, fontSize: font.md, lineHeight: 26 },
+  meta: { color: colors.textDim, fontSize: font.sm, lineHeight: 21 },
+};

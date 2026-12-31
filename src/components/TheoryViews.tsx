@@ -8,7 +8,7 @@ import type { CardBlock, CardStep, ChapterOptions, TheoryFigure } from '../db/ty
 import { useT } from '../i18n';
 import { useAccent } from '../lib/settings';
 import { replacesMainImage, selectBlocks } from '../lib/theory';
-import { colors, font, radius, spacing } from '@quiz/theme';
+import { colors, font, radius, reading, spacing } from '@quiz/theme';
 import { DbImage } from './DbImage';
 import { TheoryWidget } from './TheoryWidgets';
 import { Badge, Button, Panel } from './ui';
@@ -30,14 +30,15 @@ export function PagerFooter({ index, count, onGo }: { index: number; count: numb
 }
 
 /** Numerowane kroki: podpis, pod nim ilustracja kroku (jeśli jest). */
-function Steps({ steps, color, maxHeight, gap }: { steps: CardStep[]; color: string; maxHeight?: number; gap: number }) {
+function Steps({ steps, color, maxHeight, nested }: { steps: CardStep[]; color: string; maxHeight?: number; nested: boolean }) {
+  const type = nested ? reading.inset : reading.body;
   return (
-    <View style={{ gap }}>
+    <View style={{ gap: nested ? spacing.sm : spacing.md }}>
       {steps.map((s, i) => (
         <View key={i} style={{ gap: spacing.xs }}>
           <View style={styles.step}>
-            <Text style={[styles.stepNo, { color }]}>{i + 1}.</Text>
-            <Text style={[styles.text, { flex: 1 }]}>{s.text}</Text>
+            <Text style={[type, { color, fontWeight: '600' }]}>{i + 1}.</Text>
+            <Text style={[type, { flex: 1 }]}>{s.text}</Text>
           </View>
           {s.imageId != null && <DbImage imageId={s.imageId} alt={s.text} maxHeight={maxHeight} style={{ backgroundColor: 'transparent' }} />}
         </View>
@@ -61,7 +62,7 @@ function MatrixChoice({ matrix, options, index, onSelect }: {
     return (
       <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: i === index }}
         accessibilityLabel={o.label} onPress={() => select(i)}
-        style={[styles.cell, { backgroundColor: o.color ?? colors.panelAlt, borderColor: i === index ? colors.text : colors.border }]}>
+        style={[styles.cell, { backgroundColor: o.color ?? colors.panelAlt, borderColor: i === index ? accent.accentText : colors.border }]}>
         <Text style={styles.cellText}>{i < count ? o.cell : o.label}</Text>
       </Pressable>
     );
@@ -118,7 +119,6 @@ export function CardView({ figure: f, section, options = {}, questionId }: {
   useEffect(() => () => stopSound(), [f.id]);
 
   const showHero = f.imageId != null && !blocks.some(replacesMainImage);
-  const textStyle = [styles.text, options.justify !== false && styles.justify];
 
   const image = (imageId: number, caption: string | null | undefined, maxHeight?: number) => (
     <View style={{ gap: 4 }}>
@@ -140,9 +140,9 @@ export function CardView({ figure: f, section, options = {}, questionId }: {
         const active = selected.get(name) === i;
         return (
           <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: active }}
-            style={[styles.choice, { borderColor: accent.accentText }, active && { backgroundColor: accent.fill }]}
+            style={[styles.choice, { borderColor: active ? accent.fill : accent.line }, active && { backgroundColor: accent.fill }]}
             onPress={() => { if (!active) select(i); }}>
-            <Text style={{ textAlign: 'center', color: active ? accent.onFill : accent.accentText }}>{label}</Text>
+            <Text style={[styles.cellText, { color: active ? accent.onFill : accent.accentText }]}>{label}</Text>
           </Pressable>
         );
       })}
@@ -150,23 +150,25 @@ export function CardView({ figure: f, section, options = {}, questionId }: {
     );
   };
   const block = (b: CardBlock, key: number, nested = false) => (
-    <View key={key} style={{ gap: 4, marginTop: b.heading ? spacing.sm : 0 }}>
+    <View key={key} style={[{ gap: spacing.xs, marginTop: b.heading ? spacing.sm : 0 }, !!b.heading && !nested && styles.section]}>
       {b.placeholder ? (
         <Panel style={styles.placeholder}>
           <Text style={styles.meta}>{b.placeholder}</Text>
         </Panel>
       ) : null}
-      {b.heading ? <Text style={[styles.label, { color: accent.accentText }]}>{b.heading.toUpperCase()}</Text> : null}
-      {b.text ? <Text style={b.muted ? styles.meta : textStyle}>{b.text}</Text> : null}
+      {b.heading ? <Text accessibilityRole="header" style={nested ? reading.subheading : reading.heading}>{b.heading}</Text> : null}
+      {b.text ? <Text style={[styles.measure, b.muted ? styles.meta : nested ? reading.inset : reading.body,
+        !b.muted && options.justify !== false && styles.justify]}>{b.text}</Text> : null}
       {b.choice && switcher(b.choice)}
       {b.imageId != null ? image(b.imageId, b.caption, b.maxHeight) : null}
-      {b.steps?.length ? <Steps steps={b.steps} color={accent.accentText} maxHeight={b.maxHeight} gap={nested ? spacing.sm : spacing.md} /> : null}
+      {b.steps?.length ? <Steps steps={b.steps} color={accent.accentText} maxHeight={b.maxHeight} nested={nested} /> : null}
       {b.bullets?.length ? (
         <View style={{ gap: spacing.md }}>
           {b.bullets.map((m, i) => (
-            <Text key={i} style={styles.text}>
-              • {m}
-            </Text>
+            <View key={i} style={styles.step}>
+              <Text style={[nested ? reading.inset : reading.body, { color: accent.accentText }]}>•</Text>
+              <Text style={[nested ? reading.inset : reading.body, { flex: 1 }]}>{m}</Text>
+            </View>
           ))}
         </View>
       ) : null}
@@ -175,10 +177,10 @@ export function CardView({ figure: f, section, options = {}, questionId }: {
         <Text style={styles.meta} accessibilityRole="alert">{t('widget.unavailable')}</Text>
       ) : b.widget ? <TheoryWidget kind={b.widget} params={b.params} /> : null}
       {b.panel ? (
-        <Panel style={{ gap: spacing.sm }}>
+        <Panel style={{ gap: spacing.sm, backgroundColor: colors.panelAlt, borderLeftColor: accent.line, borderLeftWidth: 3 }}>
           {b.panel.title ? (
             <View style={{ gap: 2 }}>
-              <Text style={styles.panelTitle}>{b.panel.title}</Text>
+              <Text accessibilityRole="header" style={styles.panelTitle}>{b.panel.title}</Text>
               {b.panel.subtitle ? <Text style={styles.meta}>{b.panel.subtitle}</Text> : null}
             </View>
           ) : null}
@@ -216,7 +218,7 @@ export function CardView({ figure: f, section, options = {}, questionId }: {
     <>
       <ScrollView ref={scroll} key={f.id} contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
         <View style={{ gap: 4 }}>
-          <Text style={styles.title}>{title}</Text>
+          <Text accessibilityRole="header" style={reading.title}>{title}</Text>
           {f.subtitle ? <Text style={styles.meta}>{f.subtitle}</Text> : null}
           {f.tag ? <Badge label={f.tag.label} tone={f.tag.tone} style={styles.tag} /> : null}
           {options.cardSection !== false && (
@@ -241,7 +243,7 @@ export function CardView({ figure: f, section, options = {}, questionId }: {
       <Modal visible={zoom != null} animationType="fade" onRequestClose={() => setZoom(null)}>
         <View style={{ flex: 1, backgroundColor: colors.bg }}>
           <View style={[styles.modalHead, { paddingTop: insets.top + spacing.md }]}>
-            <Text style={[styles.text, { flex: 1, fontWeight: '700' }]} numberOfLines={2}>
+            <Text style={[reading.subheading, { flex: 1 }]} numberOfLines={2}>
               {title}
             </Text>
             <Pressable onPress={() => setZoom(null)} hitSlop={12} accessibilityLabel={t('theory.close')}>
@@ -264,16 +266,14 @@ const styles = StyleSheet.create({
   cellText: { color: colors.text, textAlign: 'center', fontSize: font.sm, fontWeight: '600' },
   swap: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   choice: { flex: 1, minHeight: 48, justifyContent: 'center', padding: spacing.sm, borderWidth: 1, borderRadius: radius.control },
-  title: { color: colors.text, fontSize: font.lg, fontWeight: '800' },
-  meta: { color: colors.textDim, fontSize: font.xs, lineHeight: 17 },
-  text: { color: colors.text, fontSize: font.sm, lineHeight: 21 },
+  meta: reading.meta,
+  measure: { maxWidth: reading.measure },
   justify: { textAlign: 'justify' },
-  label: { fontSize: font.xs, fontWeight: '800', letterSpacing: 1.2 },
+  section: { borderTopColor: colors.border, borderTopWidth: 1, paddingTop: spacing.xl },
   tag: { alignSelf: 'flex-start', marginTop: 4 },
-  step: { flexDirection: 'row', gap: spacing.sm },
-  stepNo: { fontSize: font.sm, fontWeight: '800', width: 22 },
-  panelTitle: { color: colors.text, fontSize: font.md, fontWeight: '700' },
-  placeholder: { alignItems: 'center', paddingVertical: spacing.xl },
+  step: { flexDirection: 'row', gap: spacing.sm, maxWidth: reading.measure },
+  panelTitle: reading.subheading,
+  placeholder: { alignItems: 'center', paddingVertical: spacing.xl, backgroundColor: colors.panelAlt },
   footer: { flexDirection: 'row', gap: spacing.sm, padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg },
   modalHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border, borderRadius: radius.card },
 });
