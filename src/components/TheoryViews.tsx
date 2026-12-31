@@ -46,20 +46,74 @@ function Steps({ steps, color, maxHeight, gap }: { steps: CardStep[]; color: str
   );
 }
 
+type Choice = NonNullable<CardBlock['choice']>;
+
+function MatrixChoice({ matrix, options, index, onSelect }: {
+  matrix: NonNullable<Choice['matrix']>; options: Choice['options']; index: number; onSelect: (i: number) => void;
+}) {
+  const accent = useAccent();
+  const [expanded, setExpanded] = useState(false);
+  const n = matrix.axis.length;
+  const count = n * n;
+  const select = (i: number) => { onSelect(i); setExpanded(false); };
+  const cell = (i: number) => {
+    const o = options[i];
+    return (
+      <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: i === index }}
+        accessibilityLabel={o.label} onPress={() => select(i)}
+        style={[styles.cell, { backgroundColor: o.color ?? colors.panelAlt, borderColor: i === index ? colors.text : colors.border }]}>
+        <Text style={styles.cellText}>{i < count ? o.cell : o.label}</Text>
+      </Pressable>
+    );
+  };
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <View style={styles.matrixRow}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)}
+          style={[styles.choice, { borderColor: accent.line }]}>
+          <Text style={styles.cellText}>{options[index].label} {expanded ? '▴' : '▾'}</Text>
+        </Pressable>
+        {index < count && (
+          <Pressable accessibilityRole="button" accessibilityLabel={matrix.swap} style={styles.swap}
+            onPress={() => select((index % n) * n + Math.floor(index / n))}>
+            <Text style={{ color: accent.accentText, fontSize: font.lg }}>⇄</Text>
+          </Pressable>
+        )}
+      </View>
+      {expanded && <>
+        <View style={styles.matrixRow}>
+          {[matrix.corner, ...matrix.axis].map((label, i) => <Text key={i} style={styles.axis}>{label}</Text>)}
+        </View>
+        {matrix.axis.map((label, row) => (
+          <View key={row} style={styles.matrixRow}>
+            <Text style={styles.axis}>{label}</Text>
+            {matrix.axis.map((_, col) => cell(row * n + col))}
+          </View>
+        ))}
+        <Text style={styles.meta}>{matrix.legend}</Text>
+        {options.length > count && <Text style={styles.panelTitle}>{matrix.examples}</Text>}
+        {options.slice(count).map((_, i) => cell(count + i))}
+      </>}
+    </View>
+  );
+}
+
 /**
  * Karta Teorii: nagłówek (tytuł, podtytuł, znacznik, linia działu), ilustracja główna, bloki treści, zoom ilustracji.
  * Odsłuch dźwięku kończy się przy zmianie karty i wyjściu z ekranu.
  * @param section tytuł działu/podrozdziału (linia pod tytułem, gdy `options.cardSection` nie jest wyłączone)
  * @param options opcje układu rozdziału z bazy
  */
-export function CardView({ figure: f, section, options = {} }: { figure: TheoryFigure; section: string; options?: ChapterOptions }) {
+export function CardView({ figure: f, section, options = {}, questionId }: {
+  figure: TheoryFigure; section: string; options?: ChapterOptions; questionId?: string;
+}) {
   const t = useT();
   const accent = useAccent();
   const insets = useSafeAreaInsets();
   const [zoom, setZoom] = useState<number | null>(null);
   const scroll = useRef<ScrollView>(null);
   const [choices, setChoices] = useState(new Map<string, number>());
-  const { blocks, selected, title = f.title, ruleRef = f.ruleRef } = selectBlocks(f.body, choices);
+  const { blocks, selected, title = f.title, ruleRef = f.ruleRef } = selectBlocks(f.body, choices, questionId);
 
   useEffect(() => () => stopSound(), [f.id]);
 
@@ -74,24 +128,27 @@ export function CardView({ figure: f, section, options = {} }: { figure: TheoryF
       {caption ? <Text style={[styles.meta, { textAlign: 'center' }]}>{caption}</Text> : null}
     </View>
   );
-  const switcher = ({ name, options, scrollToTop }: NonNullable<CardBlock['choice']>) => (
+  const switcher = ({ name, options, scrollToTop, matrix }: Choice) => {
+    const select = (i: number) => {
+      setChoices(prev => new Map(prev).set(name, i));
+      if (scrollToTop) scroll.current?.scrollTo({ y: 0, animated: false });
+    };
+    if (matrix) return <MatrixChoice matrix={matrix} options={options} index={selected.get(name) ?? 0} onSelect={select} />;
+    return (
     <View style={{ flexDirection: 'row', gap: spacing.sm }}>
       {options.map(({ label }, i) => {
         const active = selected.get(name) === i;
         return (
           <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: active }}
             style={[styles.choice, { borderColor: accent.accentText }, active && { backgroundColor: accent.fill }]}
-            onPress={() => {
-              if (active) return;
-              setChoices(prev => new Map(prev).set(name, i));
-              if (scrollToTop) scroll.current?.scrollTo({ y: 0, animated: false });
-            }}>
+            onPress={() => { if (!active) select(i); }}>
             <Text style={{ textAlign: 'center', color: active ? accent.onFill : accent.accentText }}>{label}</Text>
           </Pressable>
         );
       })}
     </View>
-  );
+    );
+  };
   const block = (b: CardBlock, key: number, nested = false) => (
     <View key={key} style={{ gap: 4, marginTop: b.heading ? spacing.sm : 0 }}>
       {b.placeholder ? (
@@ -201,6 +258,11 @@ export function CardView({ figure: f, section, options = {} }: { figure: TheoryF
 }
 
 const styles = StyleSheet.create({
+  matrixRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  axis: { flex: 1, textAlign: 'center', color: colors.textDim, fontSize: font.xs },
+  cell: { flexGrow: 1, flexBasis: 0, minHeight: 46, justifyContent: 'center', borderWidth: 2, borderRadius: radius.control },
+  cellText: { color: colors.text, textAlign: 'center', fontSize: font.sm, fontWeight: '600' },
+  swap: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   choice: { flex: 1, minHeight: 48, justifyContent: 'center', padding: spacing.sm, borderWidth: 1, borderRadius: radius.control },
   title: { color: colors.text, fontSize: font.lg, fontWeight: '800' },
   meta: { color: colors.textDim, fontSize: font.xs, lineHeight: 17 },

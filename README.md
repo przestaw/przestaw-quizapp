@@ -28,6 +28,11 @@ Na głównym poziomie karty `choice: {name, options: [{label, title?, ruleRef?}]
 tworzy przełącznik. `when: {"tryb": 1}` pokazuje blok po wyborze drugiej opcji przełącznika `tryb`.
 Domyślna jest pierwsza opcja (indeks 0). Wszystkie warunki muszą być spełnione. Wspólna nazwa
 zachowuje wybór między kartami w tym samym czytniku. Kolejność opcji musi być na nich taka sama.
+`initial` zmienia indeks startowy, a `byQuestion` mapuje identyfikator pytania na indeks przy wejściu
+z powiązanego pytania. Ręczny wybór ma pierwszeństwo przed oboma ustawieniami.
+Opcjonalne `matrix: {axis, corner, swap, legend, examples}` wyświetla pierwsze N² opcji w tabeli
+według wierszy, gdzie `axis` to N wspólnych nagłówków. `cell` to skrót w komórce, `color` to
+opcjonalne tło `#RRGGBB`, `label` podaje pełny opis. Dalsze opcje to przykłady poza tabelą.
 
 Poza `bar-chart`, `sector-diagram` i `sound-list` czytnik obsługuje:
 

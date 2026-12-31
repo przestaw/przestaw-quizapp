@@ -149,9 +149,16 @@ export function readTheoryBody(json: string | null, id: string): CardBlock[] {
     for (const b of blocks) {
       if (nested && (b?.choice || b?.when)) throw new TypeError('Nested choice');
       if (b?.choice == null) continue;
-      const { name, options, scrollToTop } = b.choice;
+      const { name, options, scrollToTop, initial, byQuestion, matrix } = b.choice;
+      const inRange = (v: number) => Number.isInteger(v) && v >= 0 && v < options.length;
       if (!text(name) || sizes.has(name) || !Array.isArray(options) || options.length < 2 || b.when
         || (scrollToTop != null && typeof scrollToTop !== 'boolean')
+        || (initial != null && !inRange(initial))
+        || (byQuestion != null && (typeof byQuestion !== 'object' || Array.isArray(byQuestion) || !Object.values(byQuestion).every(inRange)))
+        || (matrix != null && (!Array.isArray(matrix.axis) || matrix.axis.length < 2 || !matrix.axis.every(text)
+          || ![matrix.corner, matrix.swap, matrix.legend, matrix.examples].every(text)
+          || matrix.axis.length ** 2 > options.length
+          || !options.slice(0, matrix.axis.length ** 2).every(o => text(o.cell) && (o.color == null || /^#[0-9a-f]{6}$/i.test(o.color)))))
         || !options.every(o => text(o.label) && (o.title == null || text(o.title)) && (o.ruleRef == null || text(o.ruleRef)))) {
         throw new TypeError('Invalid choice');
       }
@@ -182,12 +189,14 @@ export function readTheoryBody(json: string | null, id: string): CardBlock[] {
   }
 }
 
-export function selectBlocks(body: CardBlock[], choices: ReadonlyMap<string, number>) {
+export function selectBlocks(body: CardBlock[], choices: ReadonlyMap<string, number>, questionId?: string) {
   const selected = new Map<string, number>();
   let title: string | undefined, ruleRef: string | undefined;
   for (const { choice } of body) {
     if (!choice) continue;
-    const index = choices.get(choice.name) ?? 0;
+    const preset = questionId && choice.byQuestion && Object.prototype.hasOwnProperty.call(choice.byQuestion, questionId)
+      ? choice.byQuestion[questionId] : undefined;
+    const index = choices.get(choice.name) ?? preset ?? choice.initial ?? 0;
     const option = choice.options[index] ?? choice.options[0];
     selected.set(choice.name, choice.options[index] ? index : 0);
     title = option.title ?? title;

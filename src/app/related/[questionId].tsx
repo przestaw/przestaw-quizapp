@@ -38,7 +38,7 @@ export default function RelatedTheoryScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <CardView figure={card.figure} section={card.section} options={card.options} />
+      <CardView figure={card.figure} section={card.section} options={card.options} questionId={questionId} />
       <PagerFooter index={index} count={cards.length} onGo={setIndex} />
     </View>
   );

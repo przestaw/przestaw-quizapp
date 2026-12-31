@@ -70,6 +70,22 @@ try {
     assert.equal(readTheoryBody(JSON.stringify([control, { when: { set: 2 } }]), 'invalid')[0].widget, 'unavailable');
   });
 
+  test('wejście z pytania wybiera przykład i widok, a późniejszy wybór użytkownika ma pierwszeństwo', () => {
+    const matrix = { axis: ['X', 'Y'], corner: 'a/b', swap: 'Swap', legend: 'Key', examples: 'Examples' };
+    const cells = ['XX', 'XY', 'YX', 'YY'].map(label => ({ label, cell: '-' }));
+    const choice = { name: 'pair', matrix, options: [...cells, { label: 'Example' }], initial: 1, byQuestion: { q: 4 } };
+    const read = c => readTheoryBody(JSON.stringify([
+      { choice: c }, { choice: { name: 'view', options: [{ label: 'A' }, { label: 'B' }], byQuestion: { q: 1 } } },
+      { when: { pair: 4, view: 1 }, text: 'Example B' },
+    ]), 'pairs');
+    const body = read(choice);
+    assert.equal(selectBlocks(body, new Map()).selected.get('pair'), 1);
+    assert.equal(selectBlocks(body, new Map(), 'q').blocks[2].text, 'Example B');
+    assert.equal(selectBlocks(body, new Map([['pair', 0]]), 'q').blocks.length, 2);
+    assert.equal(read({ ...choice, byQuestion: { q: 5 } })[0].widget, 'unavailable');
+    assert.equal(read({ ...choice, matrix: { ...matrix, axis: ['X', 'Y', 'Z'] } })[0].widget, 'unavailable');
+  });
+
   test('kroki i panele wektorowe nie gubią tekstu ani kolejności bloków', () => {
     const flow = { widget: 'flow-steps', params: { steps: [{ label: 'One' }, { label: 'Two', text: 'B' }] } };
     const vector = { widget: 'vector-scene', params: { panels: [{ viewBox: '0 0 10 10', aspectRatio: 1, vectors: [{ from: [0, 0], to: [2, 1], color: 'red' }] }] } };

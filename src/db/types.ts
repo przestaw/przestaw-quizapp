@@ -66,7 +66,10 @@ export type CardStep = { text: string; imageId: number | null };
 export type CardBlock = WidgetBlock & {
   choice?: {
     name: string;
-    options: { label: string; title?: string; ruleRef?: string }[];
+    options: { label: string; title?: string; ruleRef?: string; cell?: string; color?: string }[];
+    initial?: number;
+    byQuestion?: Record<string, number>;
+    matrix?: { axis: string[]; corner: string; swap: string; legend: string; examples: string };
     scrollToTop?: boolean;
   };
   when?: Record<string, number>;
